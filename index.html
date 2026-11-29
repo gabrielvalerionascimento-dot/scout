@@ -477,7 +477,7 @@ const M = (() => {
       { k: 'categorias', l: 'Categoria', t: 'multi' },
       { k: 'nacionalidade', l: 'Nacionalidade', t: 'sel' }, { k: 'nacionalidade2', l: '2ª nacionalidade', t: 'sel' },
 
-      { k: 'potencial', l: 'Potencial do jogador', t: 'sel' }, { k: 'fortes', l: 'Pontos fortes', t: 'multi' },
+      { k: 'potencial', l: 'Potencial', t: 'sel' }, { k: 'fortes', l: 'Pontos fortes', t: 'multi' },
       { k: 'fracos', l: 'Pontos fracos', t: 'multi' }, { k: 'video', l: 'Link vídeo', t: 'url' },
       { k: 'report', l: 'Report do atleta', t: 'md' },
     ],
@@ -501,7 +501,7 @@ const M = (() => {
   };
   const BASE = {   // opções que existem mesmo sem uso ainda
     'jogadores.pe': ['DIREITO', 'ESQUERDO', 'AMBIDESTRO'],
-    'jogadores.biotipo': ['BOM', 'NORMAL', 'RUIM'], 'jogadores.altura': ['ALTO', 'NORMAL', 'BAIXO'], 'jogadores.potencial': ['A', 'B', 'C', 'D'],
+    'jogadores.biotipo': ['BOM', 'NORMAL', 'RUIM'], 'jogadores.altura': ['ALTO', 'NORMAL', 'BAIXO'], 'jogadores.potencial': ['A', 'B', 'C', 'D', 'E'],
     'jogadores.posicoes': ['GOLEIRO', 'ZAGUEIRO', 'LATERAL DIREITO', 'LATERAL ESQUERDO', 'VOLANTE', 'MÉDIO', 'MEIA', 'EXTREMO', 'ATACANTE'],
     'partidas.formato': ['VIDEO', 'IN LOCO'], 'clubes.tipo': ['CLUBE', 'SELEÇÃO', 'PROJETO/ACADEMIA'],
     'contatos.cargo': ['AGENTE', 'DONO', 'DIRETOR', 'SCOUT'],
@@ -561,6 +561,17 @@ const M = (() => {
   const ultimaVez = jid => { const l = partidasDe(jid); return l.length ? l[0].data || null : null; };
   const diasSemVer = jid => { const d = ultimaVez(jid); return d ? U.days(d, U.today()) : null; };
 
+  /* Texto das opções (o valor gravado continua sendo a letra). */
+  const DESCR = {
+    'jogadores.potencial': {
+      A: 'Nível alto mundial (Real Madrid, Arsenal, Manchester City, Barcelona, PSG)',
+      B: 'Nível top (clubes internacionais das grandes ligas, sem ser os melhores do mundo)',
+      C: 'Nível brasileiro (clubes de nível nacional)',
+      D: 'Segunda divisão do Brasil e ligas alternativas',
+      E: 'Nível regional do Brasil e ligas de nível muito abaixo',
+    },
+  };
+  const descr = (ent, k, v) => (DESCR[ent + '.' + k] || {})[v] || '';
   /* ---------- fichas incompletas ---------- */
   const ESSENCIAIS = [['posicoes', 'posição'], ['nascimento', 'nascimento'], ['pe', 'pé'], ['clubes', 'clube'], ['nacionalidade', 'nacionalidade']];
   const faltando = j => ESSENCIAIS.filter(([k]) => j[k] == null || (Array.isArray(j[k]) && !j[k].length)).map(([, l]) => l);
@@ -647,7 +658,7 @@ const M = (() => {
   };
 
   return {
-    CAMPOS, opcoes, nomeClube, nomeJog, clubesDe, titulo, tituloCurto, rotulo, partidasDe, partidasDoClube, jogadoresDoClube, agentesDe, ultimaVez, diasSemVer,
+    CAMPOS, opcoes, descr, nomeClube, nomeJog, clubesDe, titulo, tituloCurto, rotulo, partidasDe, partidasDoClube, jogadoresDoClube, agentesDe, ultimaVez, diasSemVer,
     contatosDaAgencia, faltando, followUps, nomeLado, clubesSoltos, sugerirClubes, entradas, acharJogador, citados, pendencias, trechos, FORMACOES,
   };
 })();
@@ -675,12 +686,13 @@ const M = (() => {
     jogadores: {
       titulo: 'Jogadores', ordem: { i: 1, dir: 1 },
       busca: r => U.norm([r.nome, r.nomeCompleto, ...M.clubesDe(r), r.nacionalidade, r.nacionalidade2, r.perfil, r.agencia].join(' ')),
-      filtros: [['posicoes', 'Posição'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
+      filtros: [['posicoes', 'Posição'], ['potencial', 'Potencial'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
       flags: [['monitorar', 'Monitorando', r => !!r.monitorar], ['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0]],
       cols: [
         { l: '', html: r => `<input type="checkbox" data-act="cmp" data-id="${r.id}" ${ST.cmp.includes(r.id) ? 'checked' : ''} title="Selecionar para comparar">`, w: 28 },
         { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>${r.monitorar ? ' ' + statusDot(r) : ''}` },
         { l: 'Posição', get: r => (r.posicoes || []).join(), html: r => chips(r.posicoes) },
+        { l: 'Pot.', get: r => r.potencial || 'Z', html: r => r.potencial ? `<span title="${esc(M.descr('jogadores', 'potencial', r.potencial))}">${chip(r.potencial)}</span>` : '', w: 52 },
         { l: 'Idade', get: r => U.age(r.nascimento) ?? -1, html: r => U.age(r.nascimento) ?? '' },
         { l: 'Clube atual', get: r => M.clubesDe(r).join(), html: r => M.clubesDe(r).map(n => chip(n)).join('') },
         { l: 'Categoria', get: r => (r.categorias || []).join(), html: r => chips(r.categorias) },
@@ -764,7 +776,7 @@ const M = (() => {
         <button class="btn pri" data-act="novo" data-ent="${ent}">+ Novo ${SING[ent]}</button></div></div>
       <div class="filtros">
         <input class="in" type="search" data-fq placeholder="Filtrar ${L.titulo.split(' ')[0].toLowerCase()}…" value="${esc(f.q)}">
-        ${L.filtros.map(([k, l]) => `<select class="in" data-ff="${k}"><option value="">${esc(l)}</option>${opFiltro(ent, k).map(o => `<option ${f.f[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`).join('')}
+        ${L.filtros.map(([k, l]) => `<select class="in" data-ff="${k}"><option value="">${esc(l)}</option>${opFiltro(ent, k).map(o => `<option value="${esc(o)}" ${f.f[k] === o ? 'selected' : ''}>${esc(o)}${M.descr(ent, k, o) ? ' – ' + esc(M.descr(ent, k, o).split(' (')[0]) : ''}</option>`).join('')}</select>`).join('')}
         ${L.flags.map(([k, l]) => `<label class="flag"><input type="checkbox" data-fl="${k}" ${f.flags[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
         ${modos ? `<div class="seg">${modos.map(([k, l]) => `<button data-act="modo" data-m="${k}" class="${modo === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       </div><div id="corpo"></div>`;
@@ -793,7 +805,7 @@ const M = (() => {
   const atual = () => ST.pilha[ST.pilha.length - 1];
   function abrir(ent, id) { const a = atual(); if (a && a.ent === ent && a.id === id) return; ST.pilha.push({ ent, id }); ST.editando = {}; gaveta(); }
   function fechar() { ST.pilha = []; drawer.hidden = true; $('#veu').hidden = true; if (ST.sujo) { ST.sujo = false; pintar(true); } }
-  const selHTML = (ent, k, v, attr) => `<select class="in" ${attr}><option value="">—</option>${M.opcoes(ent, k).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v && !M.opcoes(ent, k).includes(v) ? `<option selected>${esc(v)}</option>` : ''}<option value="__novo">＋ Nova opção…</option></select>`;
+  const selHTML = (ent, k, v, attr) => `<select class="in" ${attr}><option value="">—</option>${M.opcoes(ent, k).map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}${M.descr(ent, k, o) ? ' – ' + esc(M.descr(ent, k, o)) : ''}</option>`).join('')}${v && !M.opcoes(ent, k).includes(v) ? `<option selected>${esc(v)}</option>` : ''}<option value="__novo">＋ Nova opção…</option></select>`;
   function campoHTML(ent, r, c) {
     const v = r[c.k]; let h = '';
     if (c.t === 'text') h = `<input class="in" data-f="${c.k}" value="${esc(v ?? '')}">`;
@@ -913,7 +925,7 @@ const M = (() => {
         <div class="cartaoP"><h3>Follow-ups de contatos <small>${fu.length}</small></h3>${fu.slice(0, 8).map(c => `<a class="item" data-act="abrir" data-ent="contatos" data-id="${c.id}"><span class="${c.proximoContato <= hoje ? 'alerta' : 'mut'}">${U.fmtDate(c.proximoContato)}</span><b>${esc(c.nome)}</b><span class="mut">${esc((c.organizacoes || []).join(', '))}</span></a>`).join('') || '<p class="mut">Nenhum follow-up marcado para os próximos 7 dias. Marque a data em "Próximo follow-up" na ficha do contato.</p>'}</div>
         <div class="cartaoP"><h3>Últimas partidas</h3>${ult.map(linhaPartida).join('')}</div>
         <div class="cartaoP"><h3>Partidas por mês</h3>${barras(pm, Math.max(...pm.map(x => x[1])))}</div>
-        <div class="cartaoP"><h3>Jogadores por posição</h3>${barras(pos, Math.max(...pos.map(x => x[1])))}</div>
+        <div class="cartaoP"><h3>Jogadores por potencial</h3>${(() => { const pt = [...M.opcoes('jogadores', 'potencial').map(o => [`<span title="${esc(M.descr('jogadores', 'potencial', o))}">${chip(o)} <small class="mut">${esc(M.descr('jogadores', 'potencial', o).split(' (')[0])}</small></span>`, J.filter(j => j.potencial === o).length, `data-act="filtroPot" data-v="${esc(o)}" style="cursor:pointer"`]), ['<span class="mut">Sem potencial</span>', J.filter(j => !j.potencial).length]]; return barras(pt, Math.max(...pt.map(x => x[1]))); })()}<h3 style="margin-top:18px">Jogadores por posição</h3>${barras(pos, Math.max(...pos.map(x => x[1])))}</div>
       </div>`;
   }
 
@@ -1036,7 +1048,7 @@ const M = (() => {
     const js = ST.cmp.map(id => Store.get('jogadores', id)).filter(Boolean);
     const lin = [['Posição', j => chips(j.posicoes)], ['Perfil', j => esc(j.perfil || '')], ['Idade', j => j.nascimento ? `${U.age(j.nascimento)} <span class="mut">(${U.fmtDate(j.nascimento)})</span>` : ''], ['Pé', j => esc(j.pe || '')],
       ['Biotipo', j => chip(j.biotipo)], ['Altura', j => chip(j.altura)], ['Clube atual', j => M.clubesDe(j).map(n => chip(n)).join('') + (j.emprestimoDe ? ` <span class="mut">emprestado por ${esc(M.nomeClube(j.emprestimoDe))}${j.emprestimoAte ? ' até ' + esc(j.emprestimoAte) : ''}</span>` : '')], ['Categoria', j => chips(j.categorias)], ['Nacionalidade', j => chip(j.nacionalidade) + (j.nacionalidade2 ? chip(j.nacionalidade2) : '')],
-      ['Monitorando', j => j.monitorar ? 'Sim' : '—'], ['Potencial', j => chip(j.potencial)], ['Pontos fortes', j => chips(j.fortes)], ['Pontos fracos', j => chips(j.fracos)], ['Partidas vistas', j => M.partidasDe(j.id).length],
+      ['Monitorando', j => j.monitorar ? 'Sim' : '—'], ['Potencial', j => j.potencial ? `${chip(j.potencial)} <span class="mut">${esc(M.descr('jogadores', 'potencial', j.potencial))}</span>` : ''], ['Pontos fortes', j => chips(j.fortes)], ['Pontos fracos', j => chips(j.fracos)], ['Partidas vistas', j => M.partidasDe(j.id).length],
       ['Última vez visto', j => M.ultimaVez(j.id) ? `${U.fmtDate(M.ultimaVez(j.id))} <span class="mut">${haDias(M.diasSemVer(j.id))}</span>` : '<span class="mut">nunca</span>'],
       ['Agência / agente', j => [j.agencia, ...M.agentesDe(j.id).map(c => c.nome)].filter(Boolean).map(esc).join(', ')], ['Report', j => `<div class="md">${U.md(j.report || '')}</div>`],
       ['Última observação', j => { const t = M.trechos(j.id).find(t => t.texto); return t ? `<span class="mut">${U.fmtDate(t.p.data)} · ${esc(M.tituloCurto(t.p))}</span><p>${esc(t.texto)}</p>` : ''; }]];
@@ -1189,6 +1201,7 @@ const M = (() => {
     flag: el => { const f = filtro(el.dataset.ent); f.flags = { [el.dataset.k]: true }; f.q = ''; f.f = {}; ST.modo[el.dataset.ent] = 'tabela'; ST.sec = null; if (location.hash === '#/' + el.dataset.ent) pintar(); else location.hash = '#/' + el.dataset.ent; },
     novo: el => { const ent = el.dataset.ent; const r = Store.add(ent, ent === 'partidas' ? { data: U.today() } : { nome: '' }); ST.sujo = true; abrir(ent, r.id); const i = $('.campos input', drawer); if (i) i.focus(); },
     apagar: async () => { const a = atual(), r = Store.get(a.ent, a.id); if (!await pergunta(`Apagar "${M.rotulo(a.ent, r)}"? As ligações com outras tabelas também saem. Dá para recuperar pelo histórico do GitHub.`, 'Apagar')) return; Store.remove(a.ent, a.id); ST.pilha.pop(); ST.sujo = true; gaveta(); toast('Apagado.'); },
+    filtroPot: el => { const f = filtro('jogadores'); f.q = ''; f.flags = {}; f.f = { potencial: el.dataset.v }; ST.modo.jogadores = 'tabela'; location.hash = '#/jogadores'; },
     monitorar: () => { const a = atual(), r = Store.get(a.ent, a.id); gravar('monitorar', r.monitorar ? null : true); refazExtras(); },
     tira: el => { const a = atual(), r = Store.get(a.ent, a.id), k = el.dataset.k, c = M.CAMPOS[a.ent].find(c => c.k === k), dono = M.CAMPOS[a.ent].find(c => c.txt === k);
       gravar(k, !c || c.t === 'rel' ? null : (r[k] || []).filter(x => x !== el.dataset.v)); refazCampo(dono ? dono.k : k); refazExtras(); },
