@@ -783,12 +783,12 @@ const M = (() => {
         ${modos ? `<div class="seg">${modos.map(([k, l]) => `<button data-act="modo" data-m="${k}" class="${modo === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       </div><div id="corpo"></div>`;
   }
-  function corpo() {
+  function corpo(manter) {
     const ent = ST.sec, el = $('#corpo'); if (!el || !LISTAS[ent]) return;
-    const modo = ST.modo[ent] || 'tabela', y = $('#col').scrollTop;
+    const modo = ST.modo[ent] || 'tabela', y = $('#col').scrollTop, w = $('.tbl-wrap', el), ty = manter && w ? w.scrollTop : 0, tx = manter && w ? w.scrollLeft : 0;
     el.innerHTML = modo === 'calendario' ? calendarioHTML() : tabelaHTML(ent);
     const n = linhas(ent).length; $('#cont').textContent = n === DB[ent].length ? `${n}` : `${n} de ${DB[ent].length}`;
-    $('#col').scrollTop = y;
+    $('#col').scrollTop = y; const w2 = $('.tbl-wrap', el); if (w2 && (ty || tx)) { w2.scrollTop = ty; w2.scrollLeft = tx; }
   }
 
   /* Calendário de partidas. */
@@ -1186,7 +1186,7 @@ const M = (() => {
     const [sec, arg] = (location.hash.replace(/^#\//, '') || 'painel').split('/'); const y = manter ? $('#col').scrollTop : 0;
     const mudou = ST.sec !== sec || ST.arg !== arg; ST.sec = sec; ST.arg = arg;
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec || (sec === 'campograma' && a.dataset.sec === 'campogramas')));
-    if (LISTAS[sec]) { if (mudou || !$('#corpo')) view.innerHTML = listaHTML(sec); else { const ac = $('.acoes', view); if (ac) ac.outerHTML = $('.acoes', Object.assign(document.createElement('div'), { innerHTML: listaHTML(sec) })).outerHTML; } corpo(); }
+    if (LISTAS[sec]) { if (mudou || !$('#corpo')) view.innerHTML = listaHTML(sec); else { const ac = $('.acoes', view); if (ac) ac.outerHTML = $('.acoes', Object.assign(document.createElement('div'), { innerHTML: listaHTML(sec) })).outerHTML; } corpo(manter); }
     else view.innerHTML = ({ painel: painelHTML, revisar: revisarHTML, 'ligar-clubes': soltosHTML, ogol: ogolHTML, comparar: compararHTML, campogramas: campogramasHTML, campograma: campogramaHTML, norteador: norteadorHTML, ajustes: ajustesHTML }[sec] || painelHTML)();
     $('#col').scrollTop = y;
   }
@@ -1204,7 +1204,7 @@ const M = (() => {
     novo: el => { const ent = el.dataset.ent; const r = Store.add(ent, ent === 'partidas' ? { data: U.today() } : { nome: '' }); ST.sujo = true; abrir(ent, r.id); const i = $('.campos input', drawer); if (i) i.focus(); },
     apagar: async () => { const a = atual(), r = Store.get(a.ent, a.id); if (!await pergunta(`Apagar "${M.rotulo(a.ent, r)}"? As ligações com outras tabelas também saem. Dá para recuperar pelo histórico do GitHub.`, 'Apagar')) return; Store.remove(a.ent, a.id); ST.pilha.pop(); ST.sujo = true; gaveta(); toast('Apagado.'); },
     filtroPot: el => { const f = filtro('jogadores'); f.q = ''; f.flags = {}; f.f = { potencial: el.dataset.v }; ST.modo.jogadores = 'tabela'; location.hash = '#/jogadores'; },
-    monLista: el => { const r = Store.get('jogadores', el.dataset.id); if (!r) return; const on = !r.monitorar; Store.set('jogadores', r.id, { monitorar: on || null }); ST.sujo = true;
+    monLista: el => { const r = Store.get('jogadores', el.dataset.id); if (!r) return; const on = !r.monitorar; Store.set('jogadores', r.id, { monitorar: on || null });
       el.classList.toggle('on', on); el.textContent = on ? '★' : '☆'; el.title = on ? 'Monitorando — clique para tirar' : 'Clique para monitorar'; toast(on ? `${r.nome}: monitorando` : `${r.nome}: fora do monitoramento`); },
     monitorar: () => { const a = atual(), r = Store.get(a.ent, a.id); gravar('monitorar', r.monitorar ? null : true); refazExtras(); },
     tira: el => { const a = atual(), r = Store.get(a.ent, a.id), k = el.dataset.k, c = M.CAMPOS[a.ent].find(c => c.k === k), dono = M.CAMPOS[a.ent].find(c => c.txt === k);
