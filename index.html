@@ -475,7 +475,7 @@ const M = (() => {
       { k: 'clubes', l: 'Clube atual', t: 'rels', ent: 'clubes' }, { k: 'emprestimoDe', l: 'Emprestado por (clube dono)', t: 'rel', ent: 'clubes' }, { k: 'emprestimoAte', l: 'Empréstimo até', t: 'text' },
       { k: 'categorias', l: 'Categoria', t: 'multi' },
       { k: 'nacionalidade', l: 'Nacionalidade', t: 'sel' }, { k: 'nacionalidade2', l: '2ª nacionalidade', t: 'sel' },
-      { k: 'status', l: 'Status', t: 'sel' },
+
       { k: 'potencial', l: 'Potencial do jogador', t: 'sel' }, { k: 'fortes', l: 'Pontos fortes', t: 'multi' },
       { k: 'fracos', l: 'Pontos fracos', t: 'multi' }, { k: 'video', l: 'Link vídeo', t: 'url' },
       { k: 'report', l: 'Report do atleta', t: 'md' },
@@ -499,7 +499,7 @@ const M = (() => {
     ],
   };
   const BASE = {   // opções que existem mesmo sem uso ainda
-    'jogadores.status': ['ACOMPANHAR', 'APROVADO', 'DESCARTAR'], 'jogadores.pe': ['DIREITO', 'ESQUERDO', 'AMBIDESTRO'],
+    'jogadores.pe': ['DIREITO', 'ESQUERDO', 'AMBIDESTRO'],
     'jogadores.biotipo': ['BOM', 'NORMAL', 'RUIM'], 'jogadores.altura': ['ALTO', 'NORMAL', 'BAIXO'], 'jogadores.potencial': ['A', 'B', 'C', 'D'],
     'jogadores.posicoes': ['GOLEIRO', 'ZAGUEIRO', 'LATERAL DIREITO', 'LATERAL ESQUERDO', 'VOLANTE', 'MÉDIO', 'MEIA', 'EXTREMO', 'ATACANTE'],
     'partidas.formato': ['VIDEO', 'IN LOCO'], 'clubes.tipo': ['CLUBE', 'SELEÇÃO', 'PROJETO/ACADEMIA'],
@@ -561,15 +561,9 @@ const M = (() => {
   const diasSemVer = jid => { const d = ultimaVez(jid); return d ? U.days(d, U.today()) : null; };
 
   /* ---------- fichas incompletas ---------- */
-  const ESSENCIAIS = [['posicoes', 'posição'], ['nascimento', 'nascimento'], ['pe', 'pé'], ['clubes', 'clube'], ['nacionalidade', 'nacionalidade'], ['status', 'status']];
+  const ESSENCIAIS = [['posicoes', 'posição'], ['nascimento', 'nascimento'], ['pe', 'pé'], ['clubes', 'clube'], ['nacionalidade', 'nacionalidade']];
   const faltando = j => ESSENCIAIS.filter(([k]) => j[k] == null || (Array.isArray(j[k]) && !j[k].length)).map(([, l]) => l);
 
-  /* ---------- lembretes ---------- */
-  const paraRever = () => memo('rever', () => {
-    const lim = DB.config.lembretes || {};
-    return DB.jogadores.filter(j => lim[j.status] != null).map(j => ({ j, dias: diasSemVer(j.id), limite: lim[j.status] }))
-      .filter(x => x.dias == null || x.dias > x.limite).sort((a, b) => (b.dias ?? 1e9) - (a.dias ?? 1e9));
-  });
   const followUps = () => memo('fu', () => { const lim = U.today(); const mais7 = new Date(Date.parse(lim) + 7 * 864e5).toISOString().slice(0, 10); return DB.contatos.filter(c => c.proximoContato && c.proximoContato <= mais7).sort((a, b) => a.proximoContato.localeCompare(b.proximoContato)); });
 
   /* ---------- jogadores citados nas observações ---------- */
@@ -653,7 +647,7 @@ const M = (() => {
 
   return {
     CAMPOS, opcoes, nomeClube, nomeJog, clubesDe, titulo, tituloCurto, rotulo, partidasDe, partidasDoClube, jogadoresDoClube, agentesDe, ultimaVez, diasSemVer,
-    contatosDaAgencia, faltando, paraRever, followUps, nomeLado, clubesSoltos, sugerirClubes, entradas, acharJogador, citados, pendencias, trechos, FORMACOES,
+    contatosDaAgencia, faltando, followUps, nomeLado, clubesSoltos, sugerirClubes, entradas, acharJogador, citados, pendencias, trechos, FORMACOES,
   };
 })();
 
@@ -672,7 +666,7 @@ const M = (() => {
   const chips = v => [].concat(v ?? []).map(x => chip(x)).join('');
   const relChip = (ent, id, txt) => { const r = Store.get(ent, id); return r ? `<a class="chip rel" data-act="abrir" data-ent="${ent}" data-id="${id}">${esc(txt || M.rotulo(ent, r))}</a>` : ''; };
   const haDias = d => d == null ? '<span class="mut">nunca visto</span>' : d === 0 ? 'hoje' : `há ${d} dia${d > 1 ? 's' : ''}`;
-  const statusDot = j => j.status ? `<span class="dot" style="--h:${U.hue(j.status)}" title="${esc(j.status)}"></span>` : '';
+  const statusDot = () => '';
   const subJog = j => [(j.posicoes || []).join(' / '), j.nascimento ? U.age(j.nascimento) + ' anos' : '', M.clubesDe(j).join(' / ')].filter(Boolean).join(' · ');
 
   /* ================= LISTAS (tabelas) ================= */
@@ -680,8 +674,8 @@ const M = (() => {
     jogadores: {
       titulo: 'Jogadores', ordem: { i: 1, dir: 1 },
       busca: r => U.norm([r.nome, r.nomeCompleto, ...M.clubesDe(r), r.nacionalidade, r.nacionalidade2, r.perfil, r.agencia].join(' ')),
-      filtros: [['posicoes', 'Posição'], ['status', 'Status'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
-      flags: [['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0], ['rever', 'Para rever', r => M.paraRever().some(x => x.j === r)]],
+      filtros: [['posicoes', 'Posição'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
+      flags: [['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0]],
       cols: [
         { l: '', html: r => `<input type="checkbox" data-act="cmp" data-id="${r.id}" ${ST.cmp.includes(r.id) ? 'checked' : ''} title="Selecionar para comparar">`, w: 28 },
         { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>` },
@@ -689,7 +683,6 @@ const M = (() => {
         { l: 'Idade', get: r => U.age(r.nascimento) ?? -1, html: r => U.age(r.nascimento) ?? '' },
         { l: 'Clube atual', get: r => M.clubesDe(r).join(), html: r => M.clubesDe(r).map(n => chip(n)).join('') },
         { l: 'Categoria', get: r => (r.categorias || []).join(), html: r => chips(r.categorias) },
-        { l: 'Status', get: r => r.status || '', html: r => chip(r.status) },
         { l: 'Nacionalidade', get: r => r.nacionalidade || '', html: r => chip(r.nacionalidade) + (r.nacionalidade2 ? chip(r.nacionalidade2) : '') },
         { l: 'Pé', get: r => r.pe || '', html: r => esc(r.pe || '') },
         { l: 'Partidas', get: r => M.partidasDe(r.id).length, html: r => M.partidasDe(r.id).length || '' },
@@ -763,7 +756,7 @@ const M = (() => {
   }
   function listaHTML(ent) {
     const L = LISTAS[ent], f = filtro(ent), modo = ST.modo[ent] || 'tabela';
-    const modos = ent === 'jogadores' ? [['tabela', 'Tabela'], ['quadro', 'Quadro por status']] : ent === 'partidas' ? [['tabela', 'Tabela'], ['calendario', 'Calendário']] : null;
+    const modos = ent === 'partidas' ? [['tabela', 'Tabela'], ['calendario', 'Calendário']] : null;
     return `<div class="cab"><h1>${esc(L.titulo)} <small id="cont"></small></h1><div class="acoes">
         ${ent === 'jogadores' && ST.cmp.length >= 2 ? `<a class="btn" href="#/comparar">Comparar (${ST.cmp.length})</a>` : ''}
         ${ent === 'partidas' ? `<button class="btn" data-act="importar">Importar relatório</button>` : ''}
@@ -778,18 +771,11 @@ const M = (() => {
   function corpo() {
     const ent = ST.sec, el = $('#corpo'); if (!el || !LISTAS[ent]) return;
     const modo = ST.modo[ent] || 'tabela', y = $('#col').scrollTop;
-    el.innerHTML = modo === 'quadro' ? quadroHTML() : modo === 'calendario' ? calendarioHTML() : tabelaHTML(ent);
+    el.innerHTML = modo === 'calendario' ? calendarioHTML() : tabelaHTML(ent);
     const n = linhas(ent).length; $('#cont').textContent = n === DB[ent].length ? `${n}` : `${n} de ${DB[ent].length}`;
     $('#col').scrollTop = y;
   }
-  /* Quadro de jogadores por status (arrastar muda o status). */
-  function quadroHTML() {
-    const rows = linhas('jogadores'), cols = [...M.opcoes('jogadores', 'status'), ''];
-    return `<div class="quadro">${cols.map(s => { const l = rows.filter(r => (r.status || '') === s);
-      return `<div class="qcol" data-drop="status" data-v="${esc(s)}"><h3>${s ? chip(s) : '<span class="mut">Sem status</span>'} <small>${l.length}</small></h3>
-        ${l.slice(0, 80).map(j => `<div class="cartao" draggable="true" data-drag="jog" data-id="${j.id}" data-act="abrir" data-ent="jogadores"><b>${esc(j.nome)}</b><span class="mut">${esc(subJog(j))}</span></div>`).join('')}
-        ${l.length > 80 ? `<p class="mut">+ ${l.length - 80} (use os filtros)</p>` : ''}</div>`; }).join('')}</div>`;
-  }
+
   /* Calendário de partidas. */
   function calendarioHTML() {
     const [y, m] = ST.cal.split('-').map(Number), rows = linhas('partidas'), porDia = {};
@@ -907,18 +893,15 @@ const M = (() => {
     const hoje = U.today(), ano = hoje.slice(0, 4), J = DB.jogadores, P = DB.partidas;
     const meses = []; { let [y, m] = hoje.split('-').map(Number); for (let i = 0; i < 12; i++) { meses.unshift(`${y}-${String(m).padStart(2, '0')}`); if (--m < 1) { m = 12; y--; } } }
     const pm = meses.map(k => [U.MESES[+k.slice(5) - 1].slice(0, 3) + '/' + k.slice(2, 4), P.filter(p => (p.data || '').startsWith(k)).length]);
-    const st = [...M.opcoes('jogadores', 'status').map(s => [chip(s), J.filter(j => j.status === s).length]), ['<span class="mut">Sem status</span>', J.filter(j => !j.status).length]];
     const pos = M.opcoes('jogadores', 'posicoes').map(p => [esc(p), J.filter(j => (j.posicoes || []).includes(p)).length]);
-    const rever = M.paraRever(), fu = M.followUps(), pend = M.pendencias(), nLig = pend.reduce((s, x) => s + x.itens.length, 0);
+    const fu = M.followUps(), pend = M.pendencias(), nLig = pend.reduce((s, x) => s + x.itens.length, 0);
     const inc = J.filter(j => M.faltando(j).length).length, semJ = P.filter(p => !(p.jogadores || []).length).length;
     const ult = [...P].sort((a, b) => (b.data || '').localeCompare(a.data || '')).slice(0, 8);
     const kpi = (n, l, href, sub) => `<a class="kpi" href="${href}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</a>`;
     return `<div class="cab"><h1>Painel</h1><div class="acoes"><button class="btn" data-act="importar">Importar relatório</button><button class="btn pri" data-act="novo" data-ent="partidas">+ Nova partida</button></div></div>
-      <div class="kpis">${kpi(J.length, 'Jogadores', '#/jogadores', `${J.filter(j => j.status).length} com status`)}${kpi(P.length, 'Partidas', '#/partidas', `${P.filter(p => (p.data || '').startsWith(ano)).length} em ${ano}`)}
+      <div class="kpis">${kpi(J.length, 'Jogadores', '#/jogadores', `${J.filter(j => !M.faltando(j).length).length} com ficha completa`)}${kpi(P.length, 'Partidas', '#/partidas', `${P.filter(p => (p.data || '').startsWith(ano)).length} em ${ano}`)}
         ${kpi(DB.clubes.length, 'Clubes', '#/clubes')}${kpi(DB.contatos.length, 'Contatos', '#/contatos', fu.length ? `${fu.length} follow-up${fu.length > 1 ? 's' : ''} próximos` : '')}${kpi(DB.campogramas.length, 'Campogramas', '#/campogramas')}</div>
       <div class="grade">
-        <div class="cartaoP"><h3>Para rever <small>${rever.length}</small></h3>${rever.slice(0, 8).map(x => `<a class="item" data-act="abrir" data-ent="jogadores" data-id="${x.j.id}">${statusDot(x.j)}<b>${esc(x.j.nome)}</b><span class="mut">${haDias(x.dias)}</span></a>`).join('') || `<p class="mut">Ninguém atrasado. O aviso aparece quando um jogador ${Object.entries(DB.config.lembretes || {}).map(([s, d]) => `${s.toLowerCase()} passa de ${d} dias`).join(' ou ')} sem ser visto.</p>`}
-          ${rever.length > 8 ? `<a class="mais" data-act="flag" data-ent="jogadores" data-k="rever">Ver os ${rever.length}</a>` : ''}</div>
         <div class="cartaoP"><h3>Pendências</h3>
           <a class="item" data-act="flag" data-ent="jogadores" data-k="incompletas"><b>${inc}</b><span>fichas de jogador incompletas</span></a>
           <a class="item" href="#/revisar"><b>${nLig}</b><span>jogadores citados em observações, já cadastrados e ainda não ligados</span></a>
@@ -927,7 +910,7 @@ const M = (() => {
         <div class="cartaoP"><h3>Follow-ups de contatos <small>${fu.length}</small></h3>${fu.slice(0, 8).map(c => `<a class="item" data-act="abrir" data-ent="contatos" data-id="${c.id}"><span class="${c.proximoContato <= hoje ? 'alerta' : 'mut'}">${U.fmtDate(c.proximoContato)}</span><b>${esc(c.nome)}</b><span class="mut">${esc((c.organizacoes || []).join(', '))}</span></a>`).join('') || '<p class="mut">Nenhum follow-up marcado para os próximos 7 dias. Marque a data em "Próximo follow-up" na ficha do contato.</p>'}</div>
         <div class="cartaoP"><h3>Últimas partidas</h3>${ult.map(linhaPartida).join('')}</div>
         <div class="cartaoP"><h3>Partidas por mês</h3>${barras(pm, Math.max(...pm.map(x => x[1])))}</div>
-        <div class="cartaoP"><h3>Jogadores por status</h3>${barras(st, Math.max(...st.map(x => x[1])))}<h3 style="margin-top:18px">Jogadores por posição</h3>${barras(pos, Math.max(...pos.map(x => x[1])))}</div>
+        <div class="cartaoP"><h3>Jogadores por posição</h3>${barras(pos, Math.max(...pos.map(x => x[1])))}</div>
       </div>`;
   }
 
@@ -1050,7 +1033,7 @@ const M = (() => {
     const js = ST.cmp.map(id => Store.get('jogadores', id)).filter(Boolean);
     const lin = [['Posição', j => chips(j.posicoes)], ['Perfil', j => esc(j.perfil || '')], ['Idade', j => j.nascimento ? `${U.age(j.nascimento)} <span class="mut">(${U.fmtDate(j.nascimento)})</span>` : ''], ['Pé', j => esc(j.pe || '')],
       ['Biotipo', j => chip(j.biotipo)], ['Altura', j => chip(j.altura)], ['Clube atual', j => M.clubesDe(j).map(n => chip(n)).join('') + (j.emprestimoDe ? ` <span class="mut">emprestado por ${esc(M.nomeClube(j.emprestimoDe))}${j.emprestimoAte ? ' até ' + esc(j.emprestimoAte) : ''}</span>` : '')], ['Categoria', j => chips(j.categorias)], ['Nacionalidade', j => chip(j.nacionalidade) + (j.nacionalidade2 ? chip(j.nacionalidade2) : '')],
-      ['Status', j => chip(j.status)], ['Potencial', j => chip(j.potencial)], ['Pontos fortes', j => chips(j.fortes)], ['Pontos fracos', j => chips(j.fracos)], ['Partidas vistas', j => M.partidasDe(j.id).length],
+      ['Potencial', j => chip(j.potencial)], ['Pontos fortes', j => chips(j.fortes)], ['Pontos fracos', j => chips(j.fracos)], ['Partidas vistas', j => M.partidasDe(j.id).length],
       ['Última vez visto', j => M.ultimaVez(j.id) ? `${U.fmtDate(M.ultimaVez(j.id))} <span class="mut">${haDias(M.diasSemVer(j.id))}</span>` : '<span class="mut">nunca</span>'],
       ['Agência / agente', j => [j.agencia, ...M.agentesDe(j.id).map(c => c.nome)].filter(Boolean).map(esc).join(', ')], ['Report', j => `<div class="md">${U.md(j.report || '')}</div>`],
       ['Última observação', j => { const t = M.trechos(j.id).find(t => t.texto); return t ? `<span class="mut">${U.fmtDate(t.p.data)} · ${esc(M.tituloCurto(t.p))}</span><p>${esc(t.texto)}</p>` : ''; }]];
@@ -1074,7 +1057,7 @@ const M = (() => {
     const F = M.FORMACOES[g.formacao] || M.FORMACOES['4-3-3'], chaves = new Set(F.map(s => s.k));
     const fora = Object.entries(g.slots || {}).filter(([k]) => !chaves.has(k)).flatMap(([, v]) => v);
     const fichinha = (id, k, i) => { const j = Store.get('jogadores', id); if (!j) return '';
-      return `<div class="ficha" draggable="true" data-drag="slot" data-id="${id}" data-slot="${k}" data-act="fichaMenu" style="--h:${j.status ? U.hue(j.status) : 210}"><b>${i != null ? i + 1 + '. ' : ''}${esc(j.nome)}</b><span>${[U.age(j.nascimento), M.clubesDe(j)[0]].filter(x => x != null && x !== '').map(esc).join(' · ')}</span></div>`; };
+      return `<div class="ficha" draggable="true" data-drag="slot" data-id="${id}" data-slot="${k}" data-act="fichaMenu" style="--h:210"><b>${i != null ? i + 1 + '. ' : ''}${esc(j.nome)}</b><span>${[U.age(j.nascimento), M.clubesDe(j)[0]].filter(x => x != null && x !== '').map(esc).join(' · ')}</span></div>`; };
     const maxPos = Math.max(0, ...Object.values(g.slots || {}).map(l => l.length));
     const denso = g.tamanho ? g.tamanho === 'menor' : maxPos > 3;
     return `<div class="cab"><h1><a href="#/campogramas" class="mut">Campogramas /</a> <input class="in titulo" data-cg="nome" value="${esc(g.nome || '')}" placeholder="Nome do campograma"></h1>
@@ -1086,7 +1069,7 @@ const M = (() => {
           ${((g.slots || {})[s.k] || []).map((id, i) => fichinha(id, s.k, i)).join('')}</div>`).join('')}</div></div>
         <div class="campoLado"><label>Anotações</label><textarea class="in" data-cg="notas" placeholder="Contexto da shortlist, janela, prioridades…">${esc(g.notas || '')}</textarea>
           ${fora.length ? `<label>Sem posição nesta formação</label><div class="slot solto" data-drop="slot" data-slot="_fora">${fora.map(id => fichinha(id, '_fora')).join('')}</div>` : ''}
-          <p class="mut">Use ＋ em cada posição para adicionar. A ordem dentro da posição é a ordem de preferência. Arraste para mover, ou clique no jogador para subir, descer, mover ou remover. A cor da borda é o status.</p></div></div>`;
+          <p class="mut">Use ＋ em cada posição para adicionar. A ordem dentro da posição é a ordem de preferência. Arraste para mover, ou clique no jogador para subir, descer, mover ou remover.</p></div></div>`;
   }
   function addSlot(k, jid) { const g = campoAtual(); g.slots = g.slots || {}; for (const s in g.slots) g.slots[s] = g.slots[s].filter(x => x !== jid); (g.slots[k] = g.slots[k] || []).push(jid); salvaCampo(g); fechaModal(); pintar(true); }
   function moveSlot(jid, de, para, antes) {
@@ -1101,15 +1084,13 @@ const M = (() => {
   const norteadorHTML = () => `<div class="cab"><h1>Norteador Scout</h1><div class="acoes"><button class="btn" data-act="editNort">${ST.editNort ? 'Concluir edição' : 'Editar'}</button></div></div>
     ${ST.editNort ? `<textarea class="in nort" data-nort>${esc(DB.norteador)}</textarea>` : `<article class="md doc">${U.md(DB.norteador)}</article>`}`;
   function ajustesHTML() {
-    const L = DB.config.lembretes || {}, cfg = JSON.parse(localStorage.getItem('scout_cfg') || '{}');
+    const cfg = JSON.parse(localStorage.getItem('scout_cfg') || '{}');
     return `<div class="cab"><h1>Ajustes</h1></div><div class="grade">
       <div class="cartaoP"><h3>Onde os dados estão</h3><p>${esc(Store.backend.nome)}</p><p class="mut">Cada alteração salva vira uma versão no GitHub. Para ver ou recuperar versões antigas, abra o repositório e clique em "Commits".</p>
         ${cfg.user ? `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${esc(cfg.user)}/${esc(cfg.repo)}/commits">Ver histórico no GitHub ↗</a>` : ''} <button class="btn" data-act="recarregar">Recarregar dados</button></div>
       <div class="cartaoP"><h3>Puxar dados do oGol</h3><p class="mut">Arraste o botão abaixo para a barra de favoritos do Chrome. Depois, na página de qualquer jogador no oGol (ou zerozero), clique nele: o app abre com os dados do jogador para você conferir e salvar.</p>
         <div class="linha"><a class="btn pri" href="${esc(bookmarklet())}" onclick="return false" title="Arraste para a barra de favoritos">⚽ Enviar ao Scouting</a><button class="btn" data-act="copiaFav">Copiar código (para o celular)</button></div>
         <p class="mut">No iPhone: salve qualquer página nos favoritos do Safari, depois edite esse favorito, troque o nome para "Enviar ao Scouting" e cole o código no lugar do endereço.</p></div>
-      <div class="cartaoP"><h3>Lembrete de "dias sem ver"</h3><p class="mut">O jogador entra em "Para rever" no Painel quando passa deste número de dias sem aparecer em uma partida. Deixe em branco para não avisar.</p>
-        ${M.opcoes('jogadores', 'status').map(s => `<div class="linha">${chip(s)}<input class="in curto" type="number" min="1" data-lemb="${esc(s)}" value="${L[s] ?? ''}"> dias</div>`).join('')}</div>
       <div class="cartaoP"><h3>Cópia de segurança</h3><p class="mut">Baixa tudo para o seu computador, em formatos abertos. O arquivo completo também serve para restaurar ou testar o sistema.</p><div class="linha"><button class="btn" data-act="backup">Tudo em um arquivo (pacote JSON)</button></div>
         <div class="linha">${Object.keys(LISTAS).map(e => `<button class="btn" data-act="csv" data-ent="${e}">${LISTAS[e].titulo.split(' ')[0]} (CSV)</button>`).join('')}</div></div>
       <div class="cartaoP"><h3>Este aparelho</h3><p class="mut">A chave de acesso fica guardada só neste navegador.</p><div class="linha"><button class="btn" data-act="tema">Trocar tema claro / escuro</button><button class="btn perigo" data-act="sair">Desconectar este aparelho</button></div></div></div>`;
@@ -1155,9 +1136,9 @@ const M = (() => {
   }
   function slotModal(k) {
     const s = (M.FORMACOES[campoAtual().formacao] || []).find(s => s.k === k) || { label: '', pos: '' };
-    const sug = DB.jogadores.filter(j => (j.posicoes || []).includes(s.pos) && j.status && j.status !== 'DESCARTAR').slice(0, 12);
+    const sug = DB.jogadores.filter(j => (j.posicoes || []).includes(s.pos)).sort((a, b) => (M.ultimaVez(b.id) || '').localeCompare(M.ultimaVez(a.id) || '')).slice(0, 12);
     abreModal(`<h2>Adicionar em ${esc(s.label)}</h2><span class="pick larg"><input class="in" data-pick="jogadores" data-alvo="slot" data-slot="${k}" placeholder="Digite o nome do jogador…" autocomplete="off"><div class="pop fixo" hidden></div></span>
-      ${sug.length ? `<p class="mut">Com status e posição ${esc(s.pos)}:</p><div class="lista">${sug.map(j => `<a class="item" data-act="slotEscolhe" data-slot="${k}" data-id="${j.id}">${statusDot(j)}<b>${esc(j.nome)}</b><span class="mut">${esc(subJog(j))}</span></a>`).join('')}</div>` : ''}
+      ${sug.length ? `<p class="mut">${esc(s.pos)} vistos mais recentemente:</p><div class="lista">${sug.map(j => `<a class="item" data-act="slotEscolhe" data-slot="${k}" data-id="${j.id}">${statusDot(j)}<b>${esc(j.nome)}</b><span class="mut">${esc(subJog(j))}</span></a>`).join('')}</div>` : ''}
       <div class="linha fim"><button class="btn" data-act="fechaModal">Fechar</button></div>`);
   }
   function fichaMenu(jid, k) {
@@ -1276,7 +1257,6 @@ const M = (() => {
         g.slots = ns; g.formacao = t.value; salvaCampo(g); pintar(true); } else { g[k] = t.value; salvaCampo(g); } return; }
     if (t.dataset.fmmove != null && t.value) { fechaModal(); moveSlot(t.dataset.id, t.dataset.slot, t.value); return; }
     if (t.name === 'ogolAlvo') { ST.ogolAlvo = t.value; pintar(true); return; }
-    if (t.dataset.lemb) { const L = { ...(DB.config.lembretes || {}) }; if (t.value) L[t.dataset.lemb] = +t.value; else delete L[t.dataset.lemb]; Store.setConfig({ lembretes: L }); return; }
     if (t.dataset.nort != null) { Store.setNorteador(t.value); return; }
   });
   document.addEventListener('input', e => {
@@ -1293,13 +1273,12 @@ const M = (() => {
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.pick) { const p = e.target.nextElementSibling, a = $('a', p); if (a && !p.hidden) { e.preventDefault(); escolher(a); } }
     if (e.key === 'Enter' && e.target.matches && e.target.matches('.campos input.in')) e.target.blur();
   });
-  // arrastar: quadro de status e campograma
+  // arrastar: campograma
   let arr = null;
   document.addEventListener('dragstart', e => { const el = e.target.closest && e.target.closest('[data-drag]'); if (!el) return; arr = { tipo: el.dataset.drag, id: el.dataset.id, slot: el.dataset.slot }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.id); });
   document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z && arr) { e.preventDefault(); z.classList.add('sobre'); } });
   document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('sobre'); });
   document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (!z || !arr) return; e.preventDefault(); z.classList.remove('sobre');
-    if (z.dataset.drop === 'status' && arr.tipo === 'jog') { Store.set('jogadores', arr.id, { status: z.dataset.v }); corpo(); }
     if (z.dataset.drop === 'slot' && arr.tipo === 'slot' && z.dataset.slot !== '_fora') { const sobre = e.target.closest('.ficha'); moveSlot(arr.id, arr.slot, z.dataset.slot, sobre && sobre.dataset.id !== arr.id ? sobre.dataset.id : null); }
     arr = null; });
   document.addEventListener('dragend', () => { arr = null; $$('.sobre').forEach(x => x.classList.remove('sobre')); });
