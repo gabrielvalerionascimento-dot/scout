@@ -89,6 +89,7 @@ section{margin-top:22px}section>h3{font-size:14px;margin-bottom:10px;padding-bot
 .gramado.denso .slot{width:23%;min-width:96px;padding:3px;gap:2px;border-radius:7px}.gramado.denso .slotCab{font-size:9.5px}.gramado.denso .slotCab button{width:16px;height:16px;font-size:11px}
 .gramado.denso .ficha{flex-direction:row;align-items:baseline;gap:4px;padding:1px 5px;border-left-width:3px;border-radius:4px;line-height:1.3}.gramado.denso .ficha b{font-size:10.5px;flex:0 1 auto;min-width:0}.gramado.denso .ficha span{font-size:9px;flex:1 1 0;min-width:0}
 .mon{color:#e0a800;font-size:13px;flex:none}
+.estrela{background:none;border:0;cursor:pointer;font-size:19px;line-height:1;padding:2px 4px;color:var(--mut,#8a8f98);border-radius:6px}.estrela:hover{background:var(--bg3);color:#e0a800}.estrela.on{color:#e0a800}
 
 </style>
 </head>
@@ -684,13 +685,14 @@ const M = (() => {
   /* ================= LISTAS (tabelas) ================= */
   const LISTAS = {
     jogadores: {
-      titulo: 'Jogadores', ordem: { i: 1, dir: 1 },
+      titulo: 'Jogadores', ordem: { i: 2, dir: 1 },
       busca: r => U.norm([r.nome, r.nomeCompleto, ...M.clubesDe(r), r.nacionalidade, r.nacionalidade2, r.perfil, r.agencia].join(' ')),
       filtros: [['posicoes', 'Posição'], ['potencial', 'Potencial'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
       flags: [['monitorar', 'Monitorando', r => !!r.monitorar], ['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0]],
       cols: [
         { l: '', html: r => `<input type="checkbox" data-act="cmp" data-id="${r.id}" ${ST.cmp.includes(r.id) ? 'checked' : ''} title="Selecionar para comparar">`, w: 28 },
-        { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>${r.monitorar ? ' ' + statusDot(r) : ''}` },
+        { l: '★', get: r => r.monitorar ? 0 : 1, html: r => `<button class="estrela ${r.monitorar ? 'on' : ''}" data-act="monLista" data-id="${r.id}" title="${r.monitorar ? 'Monitorando — clique para tirar' : 'Clique para monitorar'}">${r.monitorar ? '★' : '☆'}</button>`, w: 34 },
+        { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>` },
         { l: 'Posição', get: r => (r.posicoes || []).join(), html: r => chips(r.posicoes) },
         { l: 'Pot.', get: r => r.potencial || 'Z', html: r => r.potencial ? `<span title="${esc(M.descr('jogadores', 'potencial', r.potencial))}">${chip(r.potencial)}</span>` : '', w: 52 },
         { l: 'Idade', get: r => U.age(r.nascimento) ?? -1, html: r => U.age(r.nascimento) ?? '' },
@@ -1202,6 +1204,8 @@ const M = (() => {
     novo: el => { const ent = el.dataset.ent; const r = Store.add(ent, ent === 'partidas' ? { data: U.today() } : { nome: '' }); ST.sujo = true; abrir(ent, r.id); const i = $('.campos input', drawer); if (i) i.focus(); },
     apagar: async () => { const a = atual(), r = Store.get(a.ent, a.id); if (!await pergunta(`Apagar "${M.rotulo(a.ent, r)}"? As ligações com outras tabelas também saem. Dá para recuperar pelo histórico do GitHub.`, 'Apagar')) return; Store.remove(a.ent, a.id); ST.pilha.pop(); ST.sujo = true; gaveta(); toast('Apagado.'); },
     filtroPot: el => { const f = filtro('jogadores'); f.q = ''; f.flags = {}; f.f = { potencial: el.dataset.v }; ST.modo.jogadores = 'tabela'; location.hash = '#/jogadores'; },
+    monLista: el => { const r = Store.get('jogadores', el.dataset.id); if (!r) return; const on = !r.monitorar; Store.set('jogadores', r.id, { monitorar: on || null }); ST.sujo = true;
+      el.classList.toggle('on', on); el.textContent = on ? '★' : '☆'; el.title = on ? 'Monitorando — clique para tirar' : 'Clique para monitorar'; toast(on ? `${r.nome}: monitorando` : `${r.nome}: fora do monitoramento`); },
     monitorar: () => { const a = atual(), r = Store.get(a.ent, a.id); gravar('monitorar', r.monitorar ? null : true); refazExtras(); },
     tira: el => { const a = atual(), r = Store.get(a.ent, a.id), k = el.dataset.k, c = M.CAMPOS[a.ent].find(c => c.k === k), dono = M.CAMPOS[a.ent].find(c => c.txt === k);
       gravar(k, !c || c.t === 'rel' ? null : (r[k] || []).filter(x => x !== el.dataset.v)); refazCampo(dono ? dono.k : k); refazExtras(); },
