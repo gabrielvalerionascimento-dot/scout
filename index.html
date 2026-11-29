@@ -88,6 +88,7 @@ section{margin-top:22px}section>h3{font-size:14px;margin-bottom:10px;padding-bot
 
 .gramado.denso .slot{width:23%;min-width:96px;padding:3px;gap:2px;border-radius:7px}.gramado.denso .slotCab{font-size:9.5px}.gramado.denso .slotCab button{width:16px;height:16px;font-size:11px}
 .gramado.denso .ficha{flex-direction:row;align-items:baseline;gap:4px;padding:1px 5px;border-left-width:3px;border-radius:4px;line-height:1.3}.gramado.denso .ficha b{font-size:10.5px;flex:0 1 auto;min-width:0}.gramado.denso .ficha span{font-size:9px;flex:1 1 0;min-width:0}
+.mon{color:#e0a800;font-size:13px;flex:none}
 
 </style>
 </head>
@@ -666,7 +667,7 @@ const M = (() => {
   const chips = v => [].concat(v ?? []).map(x => chip(x)).join('');
   const relChip = (ent, id, txt) => { const r = Store.get(ent, id); return r ? `<a class="chip rel" data-act="abrir" data-ent="${ent}" data-id="${id}">${esc(txt || M.rotulo(ent, r))}</a>` : ''; };
   const haDias = d => d == null ? '<span class="mut">nunca visto</span>' : d === 0 ? 'hoje' : `há ${d} dia${d > 1 ? 's' : ''}`;
-  const statusDot = () => '';
+  const statusDot = j => j.monitorar ? '<span class="mon" title="Monitorando">★</span>' : '';
   const subJog = j => [(j.posicoes || []).join(' / '), j.nascimento ? U.age(j.nascimento) + ' anos' : '', M.clubesDe(j).join(' / ')].filter(Boolean).join(' · ');
 
   /* ================= LISTAS (tabelas) ================= */
@@ -675,10 +676,10 @@ const M = (() => {
       titulo: 'Jogadores', ordem: { i: 1, dir: 1 },
       busca: r => U.norm([r.nome, r.nomeCompleto, ...M.clubesDe(r), r.nacionalidade, r.nacionalidade2, r.perfil, r.agencia].join(' ')),
       filtros: [['posicoes', 'Posição'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
-      flags: [['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0]],
+      flags: [['monitorar', 'Monitorando', r => !!r.monitorar], ['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0]],
       cols: [
         { l: '', html: r => `<input type="checkbox" data-act="cmp" data-id="${r.id}" ${ST.cmp.includes(r.id) ? 'checked' : ''} title="Selecionar para comparar">`, w: 28 },
-        { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>` },
+        { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>${r.monitorar ? ' ' + statusDot(r) : ''}` },
         { l: 'Posição', get: r => (r.posicoes || []).join(), html: r => chips(r.posicoes) },
         { l: 'Idade', get: r => U.age(r.nascimento) ?? -1, html: r => U.age(r.nascimento) ?? '' },
         { l: 'Clube atual', get: r => M.clubesDe(r).join(), html: r => M.clubesDe(r).map(n => chip(n)).join('') },
@@ -815,7 +816,7 @@ const M = (() => {
     if (ent === 'jogadores') {
       const tr = M.trechos(r.id), ag = M.agentesDe(r.id), d = M.diasSemVer(r.id), nLig = tr.filter(t => t.ligado).length;
       const busca = 'https://www.ogol.com.br/pesquisa?search_txt=' + encodeURIComponent(r.nome || '');
-      return `<div class="ogolbar">
+      return `<div class="ogolbar"><button class="btn ${r.monitorar ? 'pri' : ''}" data-act="monitorar" title="Jogadores marcados aparecem no Painel, em Monitorando">${r.monitorar ? '★ Monitorando' : '☆ Monitorar'}</button>
           <a class="btn" target="_blank" rel="noopener" href="${esc(r.ogol || busca)}">${r.ogol ? 'Abrir no oGol ↗' : 'Procurar no oGol ↗'}</a>
           <span class="mut">Na página do jogador no oGol, clique no favorito <b>Enviar ao Scouting</b> para puxar os dados.</span></div>
         <div class="calc"><div><label>Idade</label><b>${U.age(r.nascimento) ?? '—'}</b></div><div><label>Partidas vistas</label><b>${M.partidasDe(r.id).length}</b></div>
@@ -894,14 +895,16 @@ const M = (() => {
     const meses = []; { let [y, m] = hoje.split('-').map(Number); for (let i = 0; i < 12; i++) { meses.unshift(`${y}-${String(m).padStart(2, '0')}`); if (--m < 1) { m = 12; y--; } } }
     const pm = meses.map(k => [U.MESES[+k.slice(5) - 1].slice(0, 3) + '/' + k.slice(2, 4), P.filter(p => (p.data || '').startsWith(k)).length]);
     const pos = M.opcoes('jogadores', 'posicoes').map(p => [esc(p), J.filter(j => (j.posicoes || []).includes(p)).length]);
-    const fu = M.followUps(), pend = M.pendencias(), nLig = pend.reduce((s, x) => s + x.itens.length, 0);
+    const mon = J.filter(j => j.monitorar).map(j => ({ j, dias: M.diasSemVer(j.id) })).sort((a, b) => (b.dias ?? 1e9) - (a.dias ?? 1e9)), fu = M.followUps(), pend = M.pendencias(), nLig = pend.reduce((s, x) => s + x.itens.length, 0);
     const inc = J.filter(j => M.faltando(j).length).length, semJ = P.filter(p => !(p.jogadores || []).length).length;
     const ult = [...P].sort((a, b) => (b.data || '').localeCompare(a.data || '')).slice(0, 8);
     const kpi = (n, l, href, sub) => `<a class="kpi" href="${href}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</a>`;
     return `<div class="cab"><h1>Painel</h1><div class="acoes"><button class="btn" data-act="importar">Importar relatório</button><button class="btn pri" data-act="novo" data-ent="partidas">+ Nova partida</button></div></div>
-      <div class="kpis">${kpi(J.length, 'Jogadores', '#/jogadores', `${J.filter(j => !M.faltando(j).length).length} com ficha completa`)}${kpi(P.length, 'Partidas', '#/partidas', `${P.filter(p => (p.data || '').startsWith(ano)).length} em ${ano}`)}
+      <div class="kpis">${kpi(J.length, 'Jogadores', '#/jogadores', `${mon.length} monitorando`)}${kpi(P.length, 'Partidas', '#/partidas', `${P.filter(p => (p.data || '').startsWith(ano)).length} em ${ano}`)}
         ${kpi(DB.clubes.length, 'Clubes', '#/clubes')}${kpi(DB.contatos.length, 'Contatos', '#/contatos', fu.length ? `${fu.length} follow-up${fu.length > 1 ? 's' : ''} próximos` : '')}${kpi(DB.campogramas.length, 'Campogramas', '#/campogramas')}</div>
       <div class="grade">
+        <div class="cartaoP"><h3>Monitorando <small>${mon.length}</small></h3>${mon.slice(0, 10).map(x => `<a class="item" data-act="abrir" data-ent="jogadores" data-id="${x.j.id}">${statusDot(x.j)}<b>${esc(x.j.nome)}</b><span class="mut">${esc(subJog(x.j))} · ${haDias(x.dias)}</span></a>`).join('') || '<p class="mut">Nenhum jogador marcado. Na ficha do jogador, clique em ☆ Monitorar para ele aparecer aqui.</p>'}
+          ${mon.length > 10 ? `<a class="mais" data-act="flag" data-ent="jogadores" data-k="monitorar">Ver os ${mon.length}</a>` : ''}</div>
         <div class="cartaoP"><h3>Pendências</h3>
           <a class="item" data-act="flag" data-ent="jogadores" data-k="incompletas"><b>${inc}</b><span>fichas de jogador incompletas</span></a>
           <a class="item" href="#/revisar"><b>${nLig}</b><span>jogadores citados em observações, já cadastrados e ainda não ligados</span></a>
@@ -1033,7 +1036,7 @@ const M = (() => {
     const js = ST.cmp.map(id => Store.get('jogadores', id)).filter(Boolean);
     const lin = [['Posição', j => chips(j.posicoes)], ['Perfil', j => esc(j.perfil || '')], ['Idade', j => j.nascimento ? `${U.age(j.nascimento)} <span class="mut">(${U.fmtDate(j.nascimento)})</span>` : ''], ['Pé', j => esc(j.pe || '')],
       ['Biotipo', j => chip(j.biotipo)], ['Altura', j => chip(j.altura)], ['Clube atual', j => M.clubesDe(j).map(n => chip(n)).join('') + (j.emprestimoDe ? ` <span class="mut">emprestado por ${esc(M.nomeClube(j.emprestimoDe))}${j.emprestimoAte ? ' até ' + esc(j.emprestimoAte) : ''}</span>` : '')], ['Categoria', j => chips(j.categorias)], ['Nacionalidade', j => chip(j.nacionalidade) + (j.nacionalidade2 ? chip(j.nacionalidade2) : '')],
-      ['Potencial', j => chip(j.potencial)], ['Pontos fortes', j => chips(j.fortes)], ['Pontos fracos', j => chips(j.fracos)], ['Partidas vistas', j => M.partidasDe(j.id).length],
+      ['Monitorando', j => j.monitorar ? 'Sim' : '—'], ['Potencial', j => chip(j.potencial)], ['Pontos fortes', j => chips(j.fortes)], ['Pontos fracos', j => chips(j.fracos)], ['Partidas vistas', j => M.partidasDe(j.id).length],
       ['Última vez visto', j => M.ultimaVez(j.id) ? `${U.fmtDate(M.ultimaVez(j.id))} <span class="mut">${haDias(M.diasSemVer(j.id))}</span>` : '<span class="mut">nunca</span>'],
       ['Agência / agente', j => [j.agencia, ...M.agentesDe(j.id).map(c => c.nome)].filter(Boolean).map(esc).join(', ')], ['Report', j => `<div class="md">${U.md(j.report || '')}</div>`],
       ['Última observação', j => { const t = M.trechos(j.id).find(t => t.texto); return t ? `<span class="mut">${U.fmtDate(t.p.data)} · ${esc(M.tituloCurto(t.p))}</span><p>${esc(t.texto)}</p>` : ''; }]];
@@ -1136,9 +1139,9 @@ const M = (() => {
   }
   function slotModal(k) {
     const s = (M.FORMACOES[campoAtual().formacao] || []).find(s => s.k === k) || { label: '', pos: '' };
-    const sug = DB.jogadores.filter(j => (j.posicoes || []).includes(s.pos)).sort((a, b) => (M.ultimaVez(b.id) || '').localeCompare(M.ultimaVez(a.id) || '')).slice(0, 12);
+    const sug = DB.jogadores.filter(j => (j.posicoes || []).includes(s.pos)).sort((a, b) => (b.monitorar ? 1 : 0) - (a.monitorar ? 1 : 0) || (M.ultimaVez(b.id) || '').localeCompare(M.ultimaVez(a.id) || '')).slice(0, 12);
     abreModal(`<h2>Adicionar em ${esc(s.label)}</h2><span class="pick larg"><input class="in" data-pick="jogadores" data-alvo="slot" data-slot="${k}" placeholder="Digite o nome do jogador…" autocomplete="off"><div class="pop fixo" hidden></div></span>
-      ${sug.length ? `<p class="mut">${esc(s.pos)} vistos mais recentemente:</p><div class="lista">${sug.map(j => `<a class="item" data-act="slotEscolhe" data-slot="${k}" data-id="${j.id}">${statusDot(j)}<b>${esc(j.nome)}</b><span class="mut">${esc(subJog(j))}</span></a>`).join('')}</div>` : ''}
+      ${sug.length ? `<p class="mut">${esc(s.pos)} (monitorados primeiro, depois os vistos mais recentemente):</p><div class="lista">${sug.map(j => `<a class="item" data-act="slotEscolhe" data-slot="${k}" data-id="${j.id}">${statusDot(j)}<b>${esc(j.nome)}</b><span class="mut">${esc(subJog(j))}</span></a>`).join('')}</div>` : ''}
       <div class="linha fim"><button class="btn" data-act="fechaModal">Fechar</button></div>`);
   }
   function fichaMenu(jid, k) {
@@ -1186,6 +1189,7 @@ const M = (() => {
     flag: el => { const f = filtro(el.dataset.ent); f.flags = { [el.dataset.k]: true }; f.q = ''; f.f = {}; ST.modo[el.dataset.ent] = 'tabela'; ST.sec = null; if (location.hash === '#/' + el.dataset.ent) pintar(); else location.hash = '#/' + el.dataset.ent; },
     novo: el => { const ent = el.dataset.ent; const r = Store.add(ent, ent === 'partidas' ? { data: U.today() } : { nome: '' }); ST.sujo = true; abrir(ent, r.id); const i = $('.campos input', drawer); if (i) i.focus(); },
     apagar: async () => { const a = atual(), r = Store.get(a.ent, a.id); if (!await pergunta(`Apagar "${M.rotulo(a.ent, r)}"? As ligações com outras tabelas também saem. Dá para recuperar pelo histórico do GitHub.`, 'Apagar')) return; Store.remove(a.ent, a.id); ST.pilha.pop(); ST.sujo = true; gaveta(); toast('Apagado.'); },
+    monitorar: () => { const a = atual(), r = Store.get(a.ent, a.id); gravar('monitorar', r.monitorar ? null : true); refazExtras(); },
     tira: el => { const a = atual(), r = Store.get(a.ent, a.id), k = el.dataset.k, c = M.CAMPOS[a.ent].find(c => c.k === k), dono = M.CAMPOS[a.ent].find(c => c.txt === k);
       gravar(k, !c || c.t === 'rel' ? null : (r[k] || []).filter(x => x !== el.dataset.v)); refazCampo(dono ? dono.k : k); refazExtras(); },
     editar: el => { const k = el.dataset.k; ST.editando[k] = true; if (k === 'obs') { refazExtras(); const t = $('[data-obs]', drawer); if (t) t.focus(); } else { refazCampo(k); const t = $(`[data-campo="${k}"] textarea`, drawer); if (t) t.focus(); } },
