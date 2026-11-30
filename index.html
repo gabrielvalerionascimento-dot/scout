@@ -527,7 +527,8 @@ const M = (() => {
   const clubesDe = j => (j.clubes || []).map(nomeClube).filter(Boolean);
   // TÍTULO DO JOGO: "CLUBE PLACAR ADVERSÁRIO – COMPETIÇÃO – LOCAL"
   // Clube da partida: o registro ligado ou, se no Coda estava só escrito, o texto.
-  const nomeLado = (p, k) => nomeClube(p[k]) || p[k + 'Nome'] || '';
+  /* Clube é um só (Palmeiras); no título do jogo de base aparece a categoria (Palmeiras U20). Seleções já têm a categoria no nome. */
+  const nomeLado = (p, k) => { const n = nomeClube(p[k]) || p[k + 'Nome'] || ''; const cat = p.categoria; return n && cat && cat !== 'PROFISSIONAL' && /^U\d{2}$/.test(cat) && !/\sU\d{2}$/.test(n) ? `${n} ${cat}` : n; };
   const titulo = p => [[nomeLado(p, 'mandante'), p.placar, nomeLado(p, 'adversario')].filter(Boolean).join(' '), p.competicao, p.local].filter(Boolean).join(' – ') || '(partida sem título)';
   const tituloCurto = p => [nomeLado(p, 'mandante'), p.placar, nomeLado(p, 'adversario')].filter(Boolean).join(' ') || '(sem clubes)';
   const rotulo = (ent, r) => !r ? '' : ent === 'partidas' ? titulo(r) : r.nome || (r.organizacoes || [])[0] || '(sem nome)';
@@ -1010,7 +1011,7 @@ const M = (() => {
     const cands = candidatosOgol(o);
     if (ST.ogolAlvo == null || (ST.ogolAlvo !== 'novo' && !cands.some(j => j.id === ST.ogolAlvo))) ST.ogolAlvo = cands[0] ? cands[0].id : 'novo';
     const j = ST.ogolAlvo === 'novo' ? {} : Store.get('jogadores', ST.ogolAlvo) || {};
-    const cl = clubeOgol(o.clube);
+    const cl = clubeOgol(nomeBase(o.clube));
     const fmt = (k, v) => v == null || v === '' || (Array.isArray(v) && !v.length) ? '<span class="mut">—</span>' : k === 'nascimento' ? `${U.fmtDate(v)} <span class="mut">(${U.age(v)} anos)</span>` : k === 'foto' ? `<img class="foto mini" src="${esc(v)}" referrerpolicy="no-referrer" alt="">` : k === 'ogol' ? `<a href="${esc(v)}" target="_blank" rel="noopener">abrir ↗</a>` : Array.isArray(v) ? v.map(x => chip(x)).join('') : esc(v);
     const atual = k => k === 'clube' ? M.clubesDe(j) : j[k];
     const novoClube = k => k === 'clube' ? (cl ? cl.nome : o.clube ? U.esc(U.nomeClube(o.clube)) + ' <span class="alerta">(clube novo, será cadastrado)</span>' : null) : null;
@@ -1035,7 +1036,7 @@ const M = (() => {
     for (const [k] of CAMPOS_OGOL) if (marc.has(k) && k !== 'clube') patch[k] = o[k];
     let j = ST.ogolAlvo === 'novo' ? Store.add('jogadores', { nome: o.nome }) : Store.get('jogadores', ST.ogolAlvo);
     if (marc.has('clube')) {
-      const cl = clubeOgol(o.clube) || Store.add('clubes', { nome: U.nomeClube(o.clube) });
+      const cl = clubeOgol(nomeBase(o.clube)) || Store.add('clubes', { nome: U.nomeClube(nomeBase(o.clube)) });
       const selecoes = (j.clubes || []).filter(id => (Store.get('clubes', id) || {}).tipo === 'SELEÇÃO');
       patch.clubes = [...new Set([cl.id, ...selecoes])];
     }
@@ -1130,7 +1131,11 @@ const M = (() => {
     abreModal(`<h2>Importar relatório de partida</h2><p class="mut">Cole o relatório já formatado. A primeira linha deve ter o jogo, por exemplo: <i>PALMEIRAS U20 1 x 1 NOVORIZONTINO U20 – PAULISTA U20 – RODADA 2 – 28/10/2024 – ALLIANZ PARQUE</i>. Cada jogador numa linha: <i>10 – Nome: texto</i>.</p>
       <textarea class="in alto" id="imp" placeholder="Cole aqui…"></textarea><div id="impPrev"></div><div class="linha fim"><button class="btn" data-act="fechaModal">Cancelar</button><button class="btn pri" data-act="importarOk">Criar partida</button></div>`);
   }
-  const acharClube = nome => { const n = U.norm(nome); return DB.clubes.find(c => U.norm(c.nome) === n) || null; };
+  /* Clubes não têm categoria no nome (Palmeiras U20 = Palmeiras); só as seleções têm (Brasil U17). */
+  const separaCat = nome => { const m = (nome || '').match(/\s+(?:U|SUB)[\s-]?(\d{2})$/i); return m ? { base: nome.slice(0, m.index).trim(), cat: 'U' + m[1] } : { base: nome, cat: null }; };
+  const ehSelecao = base => { const n = U.norm(base); return DB.clubes.some(c => c.tipo === 'SELEÇÃO' && U.norm(separaCat(c.nome).base) === n) || DB.jogadores.some(j => U.norm(j.nacionalidade || '') === n); };
+  const nomeBase = nome => { const { base, cat } = separaCat(nome); return cat && !ehSelecao(base) ? base : nome; };
+  const acharClube = nome => { const n = U.norm(nome), nb = U.norm(nomeBase(nome)); return DB.clubes.find(c => U.norm(c.nome) === n) || DB.clubes.find(c => U.norm(c.nome) === nb) || null; };
   const acharOpcao = (ent, k, txt) => { if (!txt) return null; const n = U.norm(txt); return M.opcoes(ent, k).find(o => U.norm(o) === n) || M.opcoes(ent, k).find(o => n.includes(U.norm(o)) || U.norm(o).includes(n)) || txt.toUpperCase(); };
   function lerImport() {
     const txt = $('#imp').value, h = U.parseHeader(txt), ents = U.parseEntries(txt);
@@ -1145,8 +1150,8 @@ const M = (() => {
   }
   function importarOk() {
     const { txt, h, mand, adv } = lerImport(); if (!txt.trim()) return toast('Cole o relatório primeiro.');
-    const clube = (nome, c) => c ? c.id : nome ? Store.add('clubes', { nome: U.nomeClube(nome) }).id : null;
-    const p = Store.add('partidas', { data: h.data || U.today(), mandante: clube(h.mandante, mand), adversario: clube(h.adversario, adv), placar: h.placar, competicao: acharOpcao('partidas', 'competicao', h.competicao), local: h.local ? acharOpcao('partidas', 'local', h.local) : null });
+    const clube = (nome, c) => c ? c.id : nome ? Store.add('clubes', { nome: U.nomeClube(nomeBase(nome)) }).id : null, catJogo = separaCat(h.mandante).cat || separaCat(h.adversario).cat;
+    const p = Store.add('partidas', { data: h.data || U.today(), mandante: clube(h.mandante, mand), adversario: clube(h.adversario, adv), placar: h.placar, ...(catJogo ? { categoria: catJogo } : {}), competicao: acharOpcao('partidas', 'competicao', h.competicao), local: h.local ? acharOpcao('partidas', 'local', h.local) : null });
     Store.set('partidas', p.id, {}); Store.setObs(p.id, txt.trim());
     const s = M.citados(p.id).filter(c => c.sugestao && c.sugestao.grau === 'certo'); if (s.length) Store.set('partidas', p.id, { jogadores: s.map(c => c.sugestao.j.id) });
     fechaModal(); ST.sujo = true; pintar(true); abrir('partidas', p.id); toast(`Partida criada${s.length ? ` com ${s.length} jogador${s.length > 1 ? 'es' : ''} já ligado${s.length > 1 ? 's' : ''}` : ''}. Confira os campos.`);
@@ -1222,7 +1227,7 @@ const M = (() => {
     ligaSolto: el => ligaSolto(el.dataset.nome, el.dataset.id),
     copiaFav: async () => { try { await navigator.clipboard.writeText(bookmarklet()); toast('Código copiado.'); } catch { toast('Não consegui copiar. Segure o botão verde e copie o link.'); } },
     ogolSalvar: () => ogolSalvar(),
-    novoSolto: el => ligaSolto(el.dataset.nome, Store.add('clubes', { nome: U.nomeClube(el.dataset.nome) }).id),
+    novoSolto: el => ligaSolto(el.dataset.nome, (acharClube(el.dataset.nome) || Store.add('clubes', { nome: U.nomeClube(nomeBase(el.dataset.nome)) })).id),
     cmpTira: el => { ST.cmp = ST.cmp.filter(x => x !== el.dataset.id); pintar(); }, cmpLimpa: () => { ST.cmp = []; pintar(); },
     proxIncompleta: () => { const l = linhas('jogadores').filter(j => M.faltando(j).length), a = atual(), i = l.findIndex(j => j.id === a.id), n = l[(i + 1) % l.length]; if (!n || n.id === a.id) return toast('Não há outra ficha incompleta nesta lista.'); ST.pilha = []; abrir('jogadores', n.id); },
     importar: importarModal, importarOk, fechaModal,
