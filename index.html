@@ -688,7 +688,7 @@ const M = (() => {
     jogadores: {
       titulo: 'Jogadores', ordem: { i: 2, dir: 1 },
       busca: r => U.norm([r.nome, r.nomeCompleto, ...M.clubesDe(r), r.nacionalidade, r.nacionalidade2, r.perfil, r.agencia].join(' ')),
-      filtros: [['posicoes', 'Posição'], ['potencial', 'Potencial'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
+      filtros: [['posicoes', 'Posição'], ['pe', 'Pé dominante'], ['potencial', 'Potencial'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
       flags: [['monitorar', 'Monitorando', r => !!r.monitorar], ['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0]],
       cols: [
         { l: '', html: r => `<input type="checkbox" data-act="cmp" data-id="${r.id}" ${ST.cmp.includes(r.id) ? 'checked' : ''} title="Selecionar para comparar">`, w: 28 },
