@@ -534,13 +534,48 @@ const M = (() => {
   const rotulo = (ent, r) => !r ? '' : ent === 'partidas' ? titulo(r) : r.nome || (r.organizacoes || [])[0] || '(sem nome)';
 
   /* Clubes que nas partidas estão só como texto (sem ligação com a tabela de Clubes). */
-  const IGUAIS = { ecuador: 'equador', paraguay: 'paraguai', uruguay: 'uruguai', brazil: 'brasil', at: 'atletico', atl: 'atletico', dep: 'deportivo', ind: 'independiente', sub: 'u', fc: '', cd: '', club: '', clube: '', de: '', futbol: '', futebol: '', sc: '', ec: '' };
+  const IGUAIS = { ecuador: 'equador', paraguay: 'paraguai', uruguay: 'uruguai', brazil: 'brasil', at: 'atletico', atl: 'atletico', dep: 'deportivo', ind: 'independiente', sub: 'u', fc: '', cd: '', club: '', clube: '', de: '', futbol: '', futebol: '', sc: '', ec: '',
+    cf: '', ac: '', afc: '', ca: '', sl: '', kv: '', rsc: '', krc: '', kaa: '', fk: '', sk: '', sad: '' };
   const chave = s => U.tokens(s).map(t => t in IGUAIS ? IGUAIS[t] : t).filter(Boolean);
   const clubesSoltos = () => memo('soltos', () => {
     const m = new Map();
     for (const p of DB.partidas) for (const k of ['mandanteNome', 'adversarioNome']) if (p[k]) m.set(p[k], (m.get(p[k]) || 0) + 1);
     return [...m].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt'));
   });
+  /* Grafias do oGol/estrangeiras → nome usado na base. Chave = nome sem acento, minúsculo e sem FC/CD/Club/de... */
+  const GRAFIAS = {
+    'kobenhavn': 'Copenhague', 'koebenhavn': 'Copenhague', 'copenhagen': 'Copenhague', 'copenhaga': 'Copenhague',
+    'bayern munchen': 'Bayern de Munique', 'bayern munich': 'Bayern de Munique', 'bayern': 'Bayern de Munique',
+    'internazionale': 'Inter de Milão', 'inter milan': 'Inter de Milão', 'inter milao': 'Inter de Milão', 'milano': 'Milan',
+    'olympique marseille': 'Olympique de Marseille', 'marseille': 'Olympique de Marseille', 'psg': 'Paris Saint-Germain',
+    'dynamo kyiv': 'Dínamo de Kiev', 'dinamo kyiv': 'Dínamo de Kiev', 'dynamo kiev': 'Dínamo de Kiev',
+    'cska moskva': 'CSKA Moscou', 'cska moscow': 'CSKA Moscou', 'cska': 'CSKA Moscou', 'lokomotiv moskva': 'Lokomotiv Moscou', 'lokomotiv moscow': 'Lokomotiv Moscou',
+    'dinamo moskva': 'Dínamo Moscou', 'dynamo moscow': 'Dínamo Moscou', 'dynamo moskva': 'Dínamo Moscou', 'zenit st petersburg': 'Zenit', 'zenit sankt peterburg': 'Zenit',
+    'slavia praha': 'Slavia Praga', 'slavia prague': 'Slavia Praga', 'salzburg': 'Red Bull Salzburg', 'rb salzburg': 'Red Bull Salzburg',
+    'bragantino': 'Red Bull Bragantino', 'rb bragantino': 'Red Bull Bragantino', 'atletico mg': 'Atlético Mineiro', 'athletico paranaense': 'Athletico-PR',
+    'atletico paranaense': 'Athletico-PR', 'atletico pr': 'Athletico-PR', 'atletico goianiense': 'Atlético-GO', 'america mineiro': 'América-MG', 'vasco gama': 'Vasco',
+    'ldu': 'LDU Quito', 'liga quito': 'LDU Quito', 'idv': 'Independiente del Valle', 'dim': 'Independiente Medellín', 'independiente santa fe': 'Santa Fe',
+    'junior': 'Junior Barranquilla', 'atletico junior': 'Junior Barranquilla', 'equidad': 'Internacional de Bogotá', 'la equidad': 'Internacional de Bogotá',
+    'atletico huila': 'Independiente Valle del Cauca', 'huila': 'Independiente Valle del Cauca', 'independiente yumbo': 'Independiente Valle del Cauca',
+    'deportes tolima': 'Tolima', 'atletico bucaramanga': 'Bucaramanga', 'alianza valledupar': 'Alianza FC', 'manchester utd': 'Manchester United', 'man utd': 'Manchester United',
+    'man city': 'Manchester City', 'qpr': 'Queens Park Rangers', 'west bromwich albion': 'West Bromwich', 'newcastle united': 'Newcastle', 'ajax amsterdam': 'Ajax',
+    'feyenoord rotterdam': 'Feyenoord', 'az': 'AZ Alkmaar', 'racing genk': 'Genk', 'gent': 'Gent', 'royal antwerp': 'Antwerp', 'sporting charleroi': 'Charleroi',
+    'pumas unam': 'Pumas', 'unam': 'Pumas', 'america': 'América do México', 'guadalajara': 'Chivas', 'chivas guadalajara': 'Chivas', 'racing club': 'Racing',
+    'estudiantes la plata': 'Estudiantes', 'nacional montevideo': 'Nacional-URU', 'liverpool montevideo': 'Liverpool-URU', 'al hilal saudi': 'Al Hilal',
+    'al ahli saudi': 'Al Ahli', 'al ittihad jeddah': 'Al Ittihad', 'stade rennais': 'Rennes', 'barcelona b': 'Barcelona', 'barcelona atletic': 'Barcelona',
+  };
+  // letras que o NFD não separa (København, Łódź, Đakovo...)
+  const translit = s => String(s ?? '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/ß/g, 'ss').replace(/[łŁ]/g, 'l').replace(/[đĐ]/g, 'd').replace(/ı/g, 'i');
+  const chaveTxt = s => chave(translit(s)).join(' ');
+  // Clube da base que é o mesmo do nome dado (sem chute): nome igual, apelido já confirmado, grafia conhecida ou igual sem FC/CD/de...
+  const clubeEquivalente = nome => {
+    if (!nome) return null;
+    const n = U.norm(translit(nome)), k = chaveTxt(nome);
+    const porNome = memo('cl:nome', () => new Map(DB.clubes.map(c => [U.norm(translit(c.nome)), c])));
+    const porChave = memo('cl:chave', () => { const m = new Map(); for (const c of DB.clubes) { const ck = chaveTxt(c.nome); m.set(ck, m.has(ck) ? null : c); } return m; });
+    const porApelido = memo('cl:apelido', () => { const m = new Map(); for (const c of DB.clubes) for (const a of c.apelidos || []) m.set(a, c); return m; });
+    return porNome.get(n) || porApelido.get(n) || porApelido.get(U.norm(nome)) || (GRAFIAS[k] && porNome.get(U.norm(GRAFIAS[k]))) || porChave.get(k) || null;
+  };
   const sugerirClubes = nome => {
     const a = chave(nome); if (!a.length) return [];
     const base = memo('chaves', () => DB.clubes.map(c => ({ c, t: chave(c.nome) })));
@@ -661,7 +696,7 @@ const M = (() => {
 
   return {
     CAMPOS, opcoes, descr, nomeClube, nomeJog, clubesDe, titulo, tituloCurto, rotulo, partidasDe, partidasDoClube, jogadoresDoClube, agentesDe, ultimaVez, diasSemVer,
-    contatosDaAgencia, faltando, followUps, nomeLado, clubesSoltos, sugerirClubes, entradas, acharJogador, citados, pendencias, trechos, FORMACOES,
+    contatosDaAgencia, faltando, followUps, nomeLado, clubesSoltos, sugerirClubes, clubeEquivalente, entradas, acharJogador, citados, pendencias, trechos, FORMACOES,
   };
 })();
 
@@ -1007,7 +1042,20 @@ const M = (() => {
       return { j, s };
     }).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 5).map(x => x.j);
   }
-  const clubeOgol = nome => { if (!nome) return null; const n = U.norm(nome); return DB.clubes.find(c => U.norm(c.nome) === n) || (M.sugerirClubes(nome)[0] || {}).c || null; };
+  const clubeOgol = nome => M.clubeEquivalente(nome);
+  // Clube que não é reconhecido: o Gabriel escolhe um parecido da base ou cadastra novo (com país). Assim não nasce clube repetido.
+  function escolhaClubeOgol(o) {
+    if (ST.ogolClubeDe !== o.ogol) { ST.ogolClubeDe = o.ogol; ST.ogolClube = null; ST.ogolClubePais = ''; ST.ogolClubeNome = U.nomeClube(nomeBase(o.clube || '')); }
+    const sug = M.sugerirClubes(nomeBase(o.clube || ''));
+    if (ST.ogolClube == null) ST.ogolClube = sug[0] && sug[0].s >= 0.67 ? sug[0].c.id : 'novo';
+    return sug;
+  }
+  function clubeOgolHTML(o) {
+    const sug = escolhaClubeOgol(o), pais = c => c.pais ? ` (${c.pais})` : '';
+    const sel = `<select class="in" data-ogclube><option value="novo" ${ST.ogolClube === 'novo' ? 'selected' : ''}>Cadastrar clube novo</option>${sug.map(x => `<option value="${x.c.id}" ${ST.ogolClube === x.c.id ? 'selected' : ''}>É o ${esc(x.c.nome + pais(x.c))}</option>`).join('')}</select>`;
+    const novo = ST.ogolClube === 'novo' ? `<div class="linha"><input class="in" data-ogclubenome value="${esc(ST.ogolClubeNome)}" placeholder="Nome do clube"><select class="in" data-ogclubepais><option value="">País do clube…</option>${M.opcoes('clubes', 'pais').map(p => `<option ${p === ST.ogolClubePais ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>` : '';
+    return `<div><span class="alerta">“${esc(o.clube)}” não está na sua base com esse nome.</span></div>${sel}${novo}`;
+  }
   const CAMPOS_OGOL = [['nomeCompleto', 'Nome completo'], ['nascimento', 'Data de nascimento'], ['nacionalidade', 'Nacionalidade'], ['nacionalidade2', '2ª nacionalidade'], ['posicoes', 'Posição'], ['pe', 'Pé dominante'],
     ['alturaCm', 'Altura (cm)'], ['pesoKg', 'Peso (kg)'], ['contrato', 'Contrato até'], ['clube', 'Clube atual'], ['ogol', 'Link oGol'], ['foto', 'Foto']];
   function ogolHTML() {
@@ -1022,10 +1070,10 @@ const M = (() => {
     const cl = clubeOgol(nomeBase(o.clube));
     const fmt = (k, v) => v == null || v === '' || (Array.isArray(v) && !v.length) ? '<span class="mut">—</span>' : k === 'nascimento' ? `${U.fmtDate(v)} <span class="mut">(${U.age(v)} anos)</span>` : k === 'foto' ? `<img class="foto mini" src="${esc(v)}" referrerpolicy="no-referrer" alt="">` : k === 'ogol' ? `<a href="${esc(v)}" target="_blank" rel="noopener">abrir ↗</a>` : Array.isArray(v) ? v.map(x => chip(x)).join('') : esc(v);
     const atual = k => k === 'clube' ? M.clubesDe(j) : j[k];
-    const novoClube = k => k === 'clube' ? (cl ? cl.nome : o.clube ? U.esc(U.nomeClube(o.clube)) + ' <span class="alerta">(clube novo, será cadastrado)</span>' : null) : null;
+    const novoClube = k => k === 'clube' ? (cl ? esc(cl.nome) : o.clube ? clubeOgolHTML(o) : null) : null;
     const igual = (a, b) => JSON.stringify([].concat(a ?? []).map(String).map(U.norm).sort()) === JSON.stringify([].concat(b ?? []).map(String).map(U.norm).sort());
     const linhas = CAMPOS_OGOL.filter(([k]) => o[k] != null && o[k] !== '').map(([k, l]) => {
-      const a = atual(k), b = k === 'clube' ? (cl ? cl.nome : U.nomeClube(o.clube)) : o[k], vazio = a == null || a === '' || (Array.isArray(a) && !a.length), mesmo = !vazio && igual(a, b);
+      const a = atual(k), b = k === 'clube' ? (cl ? cl.nome : ST.ogolClube && ST.ogolClube !== 'novo' ? M.nomeClube(ST.ogolClube) : U.nomeClube(o.clube)) : o[k], vazio = a == null || a === '' || (Array.isArray(a) && !a.length), mesmo = !vazio && igual(a, b);
       return `<tr class="${mesmo ? 'mut' : ''}"><td><input type="checkbox" data-og="${k}" ${mesmo ? 'disabled' : vazio || ['ogol', 'foto', 'contrato', 'alturaCm', 'pesoKg'].includes(k) ? 'checked' : ''}></td><td>${l}</td><td>${fmt(k, a)}</td><td>${novoClube(k) || fmt(k, o[k])}${mesmo ? ' <span class="ok">igual</span>' : ''}</td></tr>`;
     }).join('');
     return `<div class="cab"><h1>Importar do oGol</h1></div>
@@ -1042,14 +1090,28 @@ const M = (() => {
     const marc = new Set($$('[data-og]').filter(c => c.checked).map(c => c.dataset.og));
     const patch = {};
     for (const [k] of CAMPOS_OGOL) if (marc.has(k) && k !== 'clube') patch[k] = o[k];
-    let j = ST.ogolAlvo === 'novo' ? Store.add('jogadores', { nome: o.nome }) : Store.get('jogadores', ST.ogolAlvo);
+    let cl = null;
     if (marc.has('clube')) {
-      const cl = clubeOgol(nomeBase(o.clube)) || Store.add('clubes', { nome: U.nomeClube(nomeBase(o.clube)) });
+      cl = clubeOgol(nomeBase(o.clube));
+      if (!cl && ST.ogolClube && ST.ogolClube !== 'novo') {   // escolheu um clube da base: guarda a grafia do oGol para reconhecer sozinho da próxima vez
+        cl = Store.get('clubes', ST.ogolClube);
+        if (cl) Store.set('clubes', cl.id, { apelidos: [...new Set([...(cl.apelidos || []), U.norm(nomeBase(o.clube))])] });
+      }
+      if (!cl) {
+        const nome = (ST.ogolClubeNome || '').trim();
+        if (!nome) { toast('Escreva o nome do clube novo.'); return; }
+        if (!ST.ogolClubePais) { toast('Escolha o país do clube novo.'); return; }
+        const igual = M.clubeEquivalente(nome);
+        cl = igual || Store.add('clubes', { nome: U.nomeClube(nome), tipo: 'CLUBE', pais: ST.ogolClubePais, apelidos: U.norm(nome) === U.norm(nomeBase(o.clube)) ? null : [U.norm(nomeBase(o.clube))] });
+      }
+    }
+    let j = ST.ogolAlvo === 'novo' ? Store.add('jogadores', { nome: o.nome }) : Store.get('jogadores', ST.ogolAlvo);
+    if (cl) {
       const selecoes = (j.clubes || []).filter(id => (Store.get('clubes', id) || {}).tipo === 'SELEÇÃO');
       patch.clubes = [...new Set([cl.id, ...selecoes])];
     }
     Store.set('jogadores', j.id, patch);
-    ST.ogolAlvo = null; ST.ogolDados = null;
+    ST.ogolAlvo = null; ST.ogolDados = null; ST.ogolClubeDe = null;
     location.hash = '#/jogadores'; setTimeout(() => { abrir('jogadores', j.id); toast('Dados do oGol salvos.'); }, 50);
   }
 
@@ -1291,6 +1353,8 @@ const M = (() => {
         g.slots = ns; g.formacao = t.value; salvaCampo(g); pintar(true); } else { g[k] = t.value; salvaCampo(g); } return; }
     if (t.dataset.fmmove != null && t.value) { fechaModal(); moveSlot(t.dataset.id, t.dataset.slot, t.value); return; }
     if (t.name === 'ogolAlvo') { ST.ogolAlvo = t.value; pintar(true); return; }
+    if (t.dataset.ogclube != null) { ST.ogolClube = t.value; pintar(true); return; }
+    if (t.dataset.ogclubepais != null) { ST.ogolClubePais = t.value; return; }
     if (t.dataset.nort != null) { Store.setNorteador(t.value); return; }
   });
   document.addEventListener('input', e => {
@@ -1298,6 +1362,7 @@ const M = (() => {
     if (t.id === 'q') return buscaGeral(t.value);
     if (t.dataset.fq != null) { filtro(ST.sec).q = t.value; return corpo(); }
     if (t.dataset.pick) return sugerir(t);
+    if (t.dataset.ogclubenome != null) { ST.ogolClubeNome = t.value; return; }
     if (t.id === 'imp') return previaImport();
     if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, innerHeight * 0.7) + 'px'; }
   });
