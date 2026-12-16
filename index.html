@@ -968,6 +968,12 @@ const M = (() => {
   const POS_OGOL = [[/goleir/, 'GOLEIRO'], [/lateral direit|ala direit/, 'LATERAL DIREITO'], [/lateral esquerd|ala esquerd/, 'LATERAL ESQUERDO'], [/zagueir|defesa central|defensor/, 'ZAGUEIRO'],
     [/volante|medio defensivo|meio-campista defensivo/, 'VOLANTE'], [/meia|medio ofensivo|meio ofensivo|armador|medio centro ofensivo/, 'MEIA'], [/medio|meio-campo|meio campo|centrocampista|meio-campista/, 'MÉDIO'],
     [/ponta|extremo/, 'EXTREMO'], [/centroavante|atacante|avancado|ponta de lanca|segundo avancado/, 'ATACANTE']];
+  // O título da página do oGol virou "Nome - Clube - Informações e Estatísticas do Jogador": fica só o nome.
+  function limpaNomeOgol(n) {
+    let t = String(n || '').split(' :: ')[0].trim();
+    if (/informa[cç][oõ]es|estat[ií]stica|perfil do jogador|ficha do jogador|zerozero|ogol/i.test(t)) t = t.split(/\s+[-–—|]\s+/)[0].trim();
+    return t;
+  }
   function lerOgol(arg) {
     let d; try { d = typeof arg === 'object' ? arg : JSON.parse(decodeURIComponent(arg)); } catch { return null; }
     if (!d) return null;
@@ -978,9 +984,11 @@ const M = (() => {
     const ap = (v('altura / peso') || '').split('/');
     const nasc = (d.b || v('data de nascimento')).match(/\d{4}-\d{2}-\d{2}/);
     const contr = v('contrato').match(/(\d{4})\/(\d{2})/);
-    const nats = [...new Set([...(R['nacionalidade'] || []), d.nat || ''].join('/').split(/\s*[\/,]\s*/).map(x => x.replace(/\(.*?\)/g, '').trim().toUpperCase()).filter(Boolean))];
+    // o oGol passou a mandar a nacionalidade como objeto ({"@type":"Country","name":"Itália"}) — antes vinha texto
+    const natTxt = x => x == null ? '' : Array.isArray(x) ? x.map(natTxt).join('/') : typeof x === 'object' ? (x.name || '') : String(x);
+    const nats = [...new Set([...(R['nacionalidade'] || []), natTxt(d.nat)].join('/').split(/\s*[\/,]\s*/).map(x => x.replace(/\(.*?\)/g, '').trim().toUpperCase()).filter(Boolean))];
     return {
-      ogol: d.u, nome: d.n, nomeCompleto: v('nome') || null, nascimento: nasc ? nasc[0] : null,
+      ogol: d.u, nome: limpaNomeOgol(d.n), nomeCompleto: v('nome') || null, nascimento: nasc ? nasc[0] : null,
       nacionalidade: nats[0] || null, nacionalidade2: nats[1] || null, posicoes: pos.length ? pos : null, pe,
       alturaCm: num(d.h || ap[0]) || null, pesoKg: num(d.w || ap[1]) || null, contrato: contr ? `${contr[2]}/${contr[1]}` : null,
       clube: v('clube atual') || null, foto: d.f || null,
