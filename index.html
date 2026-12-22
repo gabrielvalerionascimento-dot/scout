@@ -90,6 +90,10 @@ section{margin-top:22px}section>h3{font-size:14px;margin-bottom:10px;padding-bot
 .gramado.denso .ficha{flex-direction:row;align-items:baseline;gap:4px;padding:1px 5px;border-left-width:3px;border-radius:4px;line-height:1.3}.gramado.denso .ficha b{font-size:10.5px;flex:0 1 auto;min-width:0}.gramado.denso .ficha span{font-size:9px;flex:1 1 0;min-width:0}
 .mon{color:#e0a800;font-size:13px;flex:none}
 .estrela{background:none;border:0;cursor:pointer;font-size:19px;line-height:1;padding:2px 4px;color:var(--mut,#8a8f98);border-radius:6px}.estrela:hover{background:var(--bg3);color:#e0a800}.estrela.on{color:#e0a800}
+.edl{background:none;border:1px solid transparent;border-radius:8px;cursor:pointer;font:inherit;color:inherit;padding:1px 4px;min-width:34px;min-height:26px;text-align:left;white-space:nowrap;scroll-margin:46px 0 10px}.edl:hover,.edl:focus-visible,.edl.aberto{border-color:var(--pri);background:var(--bg3);outline:0}.edl .chip{margin:0 3px 0 0;pointer-events:none}.edl .chip:last-child{margin:0}.edl i{font-style:normal;color:var(--mut);opacity:.6;padding:0 6px}.edl:hover i{opacity:1}
+#menu{position:fixed;z-index:35;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:var(--bg2);border:1px solid var(--lin);border-radius:12px;box-shadow:var(--sombra);padding:6px}#menu .mcab{padding:6px 10px 8px}#menu .mcab b{display:block;font-size:14px}#menu .op{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:8px;padding:8px 10px;font:inherit;color:var(--tx);text-align:left;cursor:pointer}#menu .op:hover,#menu .op:focus-visible{background:var(--bg3);outline:0}#menu .op.on{box-shadow:inset 0 0 0 1.5px var(--pri)}#menu .op .chip{flex:none;margin:0}#menu .op>span:nth-child(2){flex:1}#menu .op small{display:block;color:var(--mut);font-size:12px;line-height:1.3}#menu .op i{font-style:normal;color:var(--pri);font-weight:700}#menu .duas{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px}#menu .rod{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 10px 4px;border-top:1px solid var(--lin);margin-top:6px}#menu .rod p{margin:0;font-size:12px;flex:1 1 100%}
+@media (hover:none){#menu .dica,#menu .rod.so{display:none}}
+@media (max-width:900px){.filtros.lst{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lst>input[type=search],.lst>.seg{grid-column:1/-1}.lst select{max-width:none;width:100%}.lst .seg{justify-self:start}.t-jogadores th,.t-jogadores td{padding-left:6px;padding-right:6px}.t-jogadores td:nth-child(4){white-space:normal;min-width:128px;max-width:150px}#menu{left:0!important;right:0;top:auto!important;bottom:0;width:auto;max-width:none;border-radius:16px 16px 0 0;padding:8px 10px calc(12px + env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}#menu .op{min-height:46px}}
 
 </style>
 </head>
@@ -121,6 +125,7 @@ section{margin-top:22px}section>h3{font-size:14px;margin-bottom:10px;padding-bot
   <div id="veu" hidden></div>
   <aside id="drawer" hidden></aside>
   <div id="modal" hidden></div>
+  <div id="menu" role="dialog" aria-label="Marcar direto na lista" hidden></div>
   <div id="toast" hidden></div>
 </div>
 <div id="setup" hidden></div>
@@ -634,6 +639,8 @@ const M = (() => {
   const descr = (ent, k, v) => (DESCR[ent + '.' + k] || {})[v] || '';
   /* ---------- fichas incompletas ---------- */
   const ESSENCIAIS = [['posicoes', 'posição'], ['nascimento', 'nascimento'], ['pe', 'pé'], ['clubes', 'clube'], ['nacionalidade', 'nacionalidade']];
+  /* Categoria que o ano de nascimento indica neste ano (só uma sugestão no menu da lista). */
+  const catPelaIdade = j => { if (!j.nascimento) return ''; const i = +U.today().slice(0, 4) - +j.nascimento.slice(0, 4); return i <= 15 ? 'U15' : i <= 17 ? 'U17' : i <= 20 ? 'U20' : 'PROFISSIONAL'; };
   const faltando = j => ESSENCIAIS.filter(([k]) => j[k] == null || (Array.isArray(j[k]) && !j[k].length)).map(([, l]) => l);
 
   const followUps = () => memo('fu', () => { const lim = U.today(); const mais7 = new Date(Date.parse(lim) + 7 * 864e5).toISOString().slice(0, 10); return DB.contatos.filter(c => c.proximoContato && c.proximoContato <= mais7).sort((a, b) => a.proximoContato.localeCompare(b.proximoContato)); });
@@ -736,7 +743,7 @@ const M = (() => {
 
   return {
     CAMPOS, opcoes, descr, nomeClube, nomeJog, clubesDe, titulo, tituloCurto, rotulo, partidasDe, partidasDoClube, jogadoresDoClube, agentesDe, ultimaVez, diasSemVer,
-    contatosDaAgencia, faltando, followUps, nomeLado, clubesSoltos, sugerirClubes, clubeEquivalente, entradas, acharJogador, motivoLigacao, citados, pendencias, trechos, FORMACOES,
+    contatosDaAgencia, catPelaIdade, faltando, followUps, nomeLado, clubesSoltos, sugerirClubes, clubeEquivalente, entradas, acharJogador, motivoLigacao, citados, pendencias, trechos, FORMACOES,
   };
 })();
 
@@ -758,22 +765,27 @@ const M = (() => {
   const statusDot = j => j.monitorar ? '<span class="mon" title="Monitorando">★</span>' : '';
   const subJog = j => [(j.posicoes || []).join(' / '), j.nascimento ? U.age(j.nascimento) + ' anos' : '', M.clubesDe(j).join(' / ')].filter(Boolean).join(' · ');
 
+  /* Campo que se marca na própria lista: um botão com o valor (ou ＋), que abre um menu pequeno. */
+  const edValor = (r, k) => vazio(r[k]) ? '<i>＋</i>' : chips(r[k]);
+  const edTit = (r, k) => k === 'potencial' ? (r.potencial ? M.descr('jogadores', 'potencial', r.potencial) || 'Potencial' : 'Marcar o potencial') : vazio(r[k]) ? 'Marcar a categoria' : 'Mudar a categoria';
+  const edCel = (r, k) => `<button class="edl" data-act="edLista" data-k="${k}" data-id="${r.id}" title="${esc(edTit(r, k))}">${edValor(r, k)}</button>`;
+
   /* ================= LISTAS (tabelas) ================= */
   const LISTAS = {
     jogadores: {
-      titulo: 'Jogadores', ordem: { i: 2, dir: 1 },
+      titulo: 'Jogadores', ordem: { i: 3, dir: 1 },
       busca: r => U.norm([r.nome, r.nomeCompleto, ...M.clubesDe(r), r.nacionalidade, r.nacionalidade2, r.perfil, r.agencia].join(' ')),
       filtros: [['posicoes', 'Posição'], ['pe', 'Pé dominante'], ['potencial', 'Potencial'], ['categorias', 'Categoria'], ['nacionalidade', 'Nacionalidade']],
       flags: [['monitorar', 'Monitorando', r => !!r.monitorar], ['incompletas', 'Fichas incompletas', r => M.faltando(r).length > 0]],
       cols: [
         { l: '', html: r => `<input type="checkbox" data-act="cmp" data-id="${r.id}" ${ST.cmp.includes(r.id) ? 'checked' : ''} title="Selecionar para comparar">`, w: 28 },
         { l: '★', get: r => r.monitorar ? 0 : 1, html: r => `<button class="estrela ${r.monitorar ? 'on' : ''}" data-act="monLista" data-id="${r.id}" title="${r.monitorar ? 'Monitorando — clique para tirar' : 'Clique para monitorar'}">${r.monitorar ? '★' : '☆'}</button>`, w: 34 },
+        { l: 'Pot.', get: r => r.potencial || 'Z', html: r => edCel(r, 'potencial'), w: 52 },
         { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>` },
+        { l: 'Categoria', get: r => (r.categorias || []).join() || 'Z', html: r => edCel(r, 'categorias') },
         { l: 'Posição', get: r => (r.posicoes || []).join(), html: r => chips(r.posicoes) },
-        { l: 'Pot.', get: r => r.potencial || 'Z', html: r => r.potencial ? `<span title="${esc(M.descr('jogadores', 'potencial', r.potencial))}">${chip(r.potencial)}</span>` : '', w: 52 },
         { l: 'Idade', get: r => U.age(r.nascimento) ?? -1, html: r => U.age(r.nascimento) ?? '' },
         { l: 'Clube atual', get: r => M.clubesDe(r).join(), html: r => M.clubesDe(r).map(n => chip(n)).join('') },
-        { l: 'Categoria', get: r => (r.categorias || []).join(), html: r => chips(r.categorias) },
         { l: 'Nacionalidade', get: r => r.nacionalidade || '', html: r => chip(r.nacionalidade) + (r.nacionalidade2 ? chip(r.nacionalidade2) : '') },
         { l: 'Pé', get: r => r.pe || '', html: r => esc(r.pe || '') },
         { l: 'Partidas', get: r => M.partidasDe(r.id).length, html: r => M.partidasDe(r.id).length || '' },
@@ -826,6 +838,7 @@ const M = (() => {
       ],
     },
   };
+  const VAZIO = '__vazio';   // opção "Sem potencial", "Sem pé"… dos filtros
   const valFiltro = (r, k) => k === 'ano' ? [(r.data || '').slice(0, 4)].filter(Boolean) : [].concat(r[k] ?? []);
   const opFiltro = (ent, k) => k === 'ano' ? [...new Set(DB[ent].map(r => (r.data || '').slice(0, 4)).filter(Boolean))].sort().reverse() : M.opcoes(ent, k);
   const filtro = ent => (ST.filt[ent] = ST.filt[ent] || { q: '', f: {}, flags: {} });
@@ -833,7 +846,7 @@ const M = (() => {
     const L = LISTAS[ent], f = filtro(ent); let rows = DB[ent];
     const q = U.tokens(f.q);
     if (q.length) rows = rows.filter(r => { const s = L.busca(r); return q.every(t => s.includes(t)); });
-    for (const k in f.f) if (f.f[k]) rows = rows.filter(r => valFiltro(r, k).includes(f.f[k]));
+    for (const k in f.f) if (f.f[k]) rows = rows.filter(r => f.f[k] === VAZIO ? !valFiltro(r, k).length : valFiltro(r, k).includes(f.f[k]));
     for (const [k, , fn] of L.flags) if (f.flags[k]) rows = rows.filter(fn);
     const s = ST.sort[ent] || L.ordem, c = L.cols[s.i];
     if (c && c.get) rows = [...rows].sort((a, b) => { const x = c.get(a), y = c.get(b); return (x < y ? -1 : x > y ? 1 : 0) * s.dir; });
@@ -841,7 +854,7 @@ const M = (() => {
   }
   function tabelaHTML(ent) {
     const L = LISTAS[ent], rows = linhas(ent), s = ST.sort[ent] || L.ordem, lim = ST.tudo[ent] ? Infinity : 250;
-    return `<div class="tbl-wrap grande"><table class="tbl"><thead><tr>${L.cols.map((c, i) => `<th ${c.get ? `data-act="ordenar" data-i="${i}"` : ''} ${c.w ? `style="width:${c.w}px"` : ''}>${esc(c.l)}${s.i === i ? (s.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
+    return `<div class="tbl-wrap grande"><table class="tbl t-${ent}"><thead><tr>${L.cols.map((c, i) => `<th ${c.get ? `data-act="ordenar" data-i="${i}"` : ''} ${c.w ? `style="width:${c.w}px"` : ''}>${esc(c.l)}${s.i === i ? (s.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
       <tbody>${rows.slice(0, lim).map(r => `<tr data-act="abrir" data-ent="${ent}" data-id="${r.id}">${L.cols.map(c => `<td>${c.html(r)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${L.cols.length}" class="mut centro">Nada encontrado com esses filtros.</td></tr>`}</tbody></table></div>
       ${rows.length > lim ? `<button class="btn" data-act="tudo">Mostrar todos os ${rows.length}</button>` : ''}`;
   }
@@ -851,10 +864,10 @@ const M = (() => {
     return `<div class="cab"><h1>${esc(L.titulo)} <small id="cont"></small></h1><div class="acoes">
         ${ent === 'jogadores' && ST.cmp.length >= 2 ? `<a class="btn" href="#/comparar">Comparar (${ST.cmp.length})</a>` : ''}
         ${ent === 'partidas' ? `<button class="btn" data-act="importar">Importar relatório</button>` : ''}
-        <button class="btn pri" data-act="novo" data-ent="${ent}">+ Novo ${SING[ent]}</button></div></div>
-      <div class="filtros">
+        <button class="btn pri" data-act="novo" data-ent="${ent}">+ ${ent === 'partidas' ? 'Nova' : 'Novo'} ${SING[ent]}</button></div></div>
+      <div class="filtros lst">
         <input class="in" type="search" data-fq placeholder="Filtrar ${L.titulo.split(' ')[0].toLowerCase()}…" value="${esc(f.q)}">
-        ${L.filtros.map(([k, l]) => `<select class="in" data-ff="${k}"><option value="">${esc(l)}</option>${opFiltro(ent, k).map(o => `<option value="${esc(o)}" ${f.f[k] === o ? 'selected' : ''}>${esc(o)}${M.descr(ent, k, o) ? ' – ' + esc(M.descr(ent, k, o).split(' (')[0]) : ''}</option>`).join('')}</select>`).join('')}
+        ${L.filtros.map(([k, l]) => `<select class="in" data-ff="${k}"><option value="">${esc(l)}</option>${opFiltro(ent, k).map(o => `<option value="${esc(o)}" ${f.f[k] === o ? 'selected' : ''}>${esc(o)}${M.descr(ent, k, o) ? ' – ' + esc(M.descr(ent, k, o).split(' (')[0]) : ''}</option>`).join('')}${k === 'ano' ? '' : `<option value="${VAZIO}" ${f.f[k] === VAZIO ? 'selected' : ''}>Sem ${esc(l.toLowerCase())}</option>`}</select>`).join('')}
         ${L.flags.map(([k, l]) => `<label class="flag"><input type="checkbox" data-fl="${k}" ${f.flags[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
         ${modos ? `<div class="seg">${modos.map(([k, l]) => `<button data-act="modo" data-m="${k}" class="${modo === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       </div><div id="corpo"></div>`;
@@ -865,6 +878,50 @@ const M = (() => {
     el.innerHTML = modo === 'calendario' ? calendarioHTML() : tabelaHTML(ent);
     const n = linhas(ent).length; $('#cont').textContent = n === DB[ent].length ? `${n}` : `${n} de ${DB[ent].length}`;
     $('#col').scrollTop = y; const w2 = $('.tbl-wrap', el); if (w2 && (ty || tx)) { w2.scrollTop = ty; w2.scrollLeft = tx; }
+  }
+
+  /* ================= MARCAR DIRETO NA LISTA =================
+     Troca só a célula clicada, sem redesenhar a lista, para não perder o lugar. No computador o menu abre ao lado da
+     célula e aceita teclado (a letra do potencial marca e passa para o próximo); no celular abre embaixo da tela. */
+  const menu = $('#menu'); let men = null;
+  function fechaMenu(foco) { if (!men) return; const el = men.el; men = null; menu.hidden = true; el.classList.remove('aberto'); if (foco && el.isConnected) el.focus({ preventScroll: true }); }
+  function abreMenu(el) {
+    const r = Store.get('jogadores', el.dataset.id), k = el.dataset.k; if (!r) return; fechaMenu();
+    if (innerWidth <= 900) $('#toast').hidden = true;   // no celular o aviso ficaria em cima das opções
+    men = { el, id: r.id, k, varias: k === 'categorias' && (r.categorias || []).length > 1, t: Date.now() };
+    el.classList.add('aberto'); menu.hidden = false; desenhaMenu();
+    const c = el.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;   // no celular o estilo ignora e prende embaixo
+    menu.style.left = Math.max(8, Math.min(c.left, innerWidth - w - 8)) + 'px';
+    menu.style.top = (c.bottom + 4 + h > innerHeight - 8 && c.top - h - 4 >= 8 ? c.top - h - 4 : Math.max(8, Math.min(c.bottom + 4, innerHeight - h - 8))) + 'px';
+  }
+  function desenhaMenu() {
+    const r = Store.get('jogadores', men.id), k = men.k, v = [].concat(r[k] ?? []), pot = k === 'potencial', pelaIdade = pot ? '' : M.catPelaIdade(r);
+    const op = o => { const [t, p] = pot ? M.descr('jogadores', k, o).split(' (') : [o === pelaIdade ? '<small>pelo ano</small>' : '', '']; return `<button class="op ${v.includes(o) ? 'on' : ''}" data-act="edEscolhe" data-v="${esc(o)}">${chip(o)}<span>${pot ? esc(t) + (p ? `<small>${esc(p.replace(/\)$/, ''))}</small>` : '') : t}</span>${v.includes(o) ? '<i>✓</i>' : ''}</button>`; };
+    menu.innerHTML = `<div class="mcab"><b>${esc(r.nome)}</b><span class="mut">${pot ? 'Potencial' : 'Categoria'}${r.nascimento ? ` · nascido em ${r.nascimento.slice(0, 4)}` : ''}${M.clubesDe(r).length ? ' · ' + esc(M.clubesDe(r)[0]) : ''}</span></div>
+      <div class="${pot ? '' : 'duas'}">${M.opcoes('jogadores', k).map(op).join('')}</div>
+      <div class="rod ${pot && !v.length ? 'so' : ''}">${pot ? '' : men.varias ? '<button class="btn pri" data-act="edPronto">Pronto</button>' : '<button class="btn" data-act="edVarias">Marcar mais de uma</button>'}${v.length ? `<button class="btn" data-act="edEscolhe" data-v="">Tirar</button>` : ''}
+        <p class="mut dica">${pot ? 'No teclado, a letra marca e já passa para o próximo.' : ''} Com ↑ e ↓ você muda de jogador.</p></div>`;
+    const alvo = $('.op.on', menu) || $('.op', menu); if (alvo) alvo.focus({ preventScroll: true });
+  }
+  function marcaNaLista(v) {   // v vazio = tirar
+    const r = Store.get('jogadores', men.id), k = men.k, el = men.el, soma = k === 'categorias' && men.varias && v;
+    const ordem = M.opcoes('jogadores', k), l = r[k] || [];
+    const novo = k === 'potencial' ? v : !v ? [] : soma ? (l.includes(v) ? l.filter(x => x !== v) : [...l, v]).sort((a, b) => ordem.indexOf(a) - ordem.indexOf(b)) : [v];
+    Store.set('jogadores', r.id, { [k]: novo || null }); el.innerHTML = edValor(r, k); el.title = edTit(r, k);
+    if (soma) { desenhaMenu(); return true; }
+    toast(`${r.nome}: ${vazio(r[k]) ? (k === 'potencial' ? 'sem potencial' : 'sem categoria') : (k === 'potencial' ? 'potencial ' : '') + [].concat(r[k]).join(' e ')}`);
+  }
+  function vizinhoNaLista(d) {   // próximo jogador (ou anterior), no mesmo campo
+    const tr = men.el.closest('tr'), n = tr && (d > 0 ? tr.nextElementSibling : tr.previousElementSibling), b = n && $(`.edl[data-k="${men.k}"]`, n);
+    if (!b) return fechaMenu(true); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); abreMenu(b);
+  }
+  function tecladoMenu(e) {
+    if (e.key === 'Escape') { e.preventDefault(); fechaMenu(true); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); vizinhoNaLista(e.key === 'ArrowDown' ? 1 : -1); return; }
+    if (men.k !== 'potencial' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const o = M.opcoes('jogadores', 'potencial').find(x => x === e.key.toUpperCase());
+    if (o) { e.preventDefault(); marcaNaLista(o); vizinhoNaLista(1); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); marcaNaLista(''); desenhaMenu(); }
   }
 
   /* Calendário de partidas. */
@@ -997,13 +1054,14 @@ const M = (() => {
           ${mon.length > 10 ? `<a class="mais" data-act="flag" data-ent="jogadores" data-k="monitorar">Ver os ${mon.length}</a>` : ''}</div>
         <div class="cartaoP"><h3>Pendências</h3>
           <a class="item" data-act="flag" data-ent="jogadores" data-k="incompletas"><b>${inc}</b><span>fichas de jogador incompletas</span></a>
+          ${(n => n ? `<a class="item" data-act="semPot"><b>${n}</b><span>monitorados sem potencial, dá para marcar direto na lista</span></a>` : '')(mon.filter(x => !x.j.potencial).length)}
           <a class="item" href="#/revisar"><b>${nLig}</b><span>jogadores citados em observações, já cadastrados e ainda não ligados</span></a>
           <a class="item" data-act="flag" data-ent="partidas" data-k="semJog"><b>${semJ}</b><span>partidas sem nenhum jogador ligado</span></a>
           <a class="item" href="#/ligar-clubes"><b>${M.clubesSoltos().length}</b><span>nomes de clube escritos nas partidas sem ligação com a tabela de Clubes</span></a></div>
         <div class="cartaoP"><h3>Follow-ups de contatos <small>${fu.length}</small></h3>${fu.slice(0, 8).map(c => `<a class="item" data-act="abrir" data-ent="contatos" data-id="${c.id}"><span class="${c.proximoContato <= hoje ? 'alerta' : 'mut'}">${U.fmtDate(c.proximoContato)}</span><b>${esc(c.nome)}</b><span class="mut">${esc((c.organizacoes || []).join(', '))}</span></a>`).join('') || '<p class="mut">Nenhum follow-up marcado para os próximos 7 dias. Marque a data em "Próximo follow-up" na ficha do contato.</p>'}</div>
         <div class="cartaoP"><h3>Últimas partidas</h3>${ult.map(linhaPartida).join('')}</div>
         <div class="cartaoP"><h3>Partidas por mês</h3>${barras(pm, Math.max(...pm.map(x => x[1])))}</div>
-        <div class="cartaoP"><h3>Jogadores por potencial</h3>${(() => { const pt = [...M.opcoes('jogadores', 'potencial').map(o => [`<span title="${esc(M.descr('jogadores', 'potencial', o))}">${chip(o)} <small class="mut">${esc(M.descr('jogadores', 'potencial', o).split(' (')[0])}</small></span>`, J.filter(j => j.potencial === o).length, `data-act="filtroPot" data-v="${esc(o)}" style="cursor:pointer"`]), ['<span class="mut">Sem potencial</span>', J.filter(j => !j.potencial).length]]; return barras(pt, Math.max(...pt.map(x => x[1]))); })()}<h3 style="margin-top:18px">Jogadores por posição</h3>${barras(pos, Math.max(...pos.map(x => x[1])))}</div>
+        <div class="cartaoP"><h3>Jogadores por potencial</h3>${(() => { const pt = [...M.opcoes('jogadores', 'potencial').map(o => [`<span title="${esc(M.descr('jogadores', 'potencial', o))}">${chip(o)} <small class="mut">${esc(M.descr('jogadores', 'potencial', o).split(' (')[0])}</small></span>`, J.filter(j => j.potencial === o).length, `data-act="filtroPot" data-v="${esc(o)}" style="cursor:pointer"`]), ['<span class="mut">Sem potencial</span>', J.filter(j => !j.potencial).length, `data-act="filtroPot" data-v="${VAZIO}" style="cursor:pointer"`]]; return barras(pt, Math.max(...pt.map(x => x[1]))); })()}<h3 style="margin-top:18px">Jogadores por posição</h3>${barras(pos, Math.max(...pos.map(x => x[1])))}</div>
       </div>`;
   }
 
@@ -1351,7 +1409,7 @@ const M = (() => {
   /* ================= ROTAS ================= */
   function pintar(manter) {
     const [sec, arg] = (location.hash.replace(/^#\//, '') || 'painel').split('/'); const y = manter ? $('#col').scrollTop : 0;
-    const mudou = ST.sec !== sec || ST.arg !== arg; ST.sec = sec; ST.arg = arg;
+    const mudou = ST.sec !== sec || ST.arg !== arg; ST.sec = sec; ST.arg = arg; fechaMenu();
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec || (sec === 'campograma' && a.dataset.sec === 'campogramas')));
     if (LISTAS[sec]) { if (mudou || !$('#corpo')) view.innerHTML = listaHTML(sec); else { const ac = $('.acoes', view); if (ac) ac.outerHTML = $('.acoes', Object.assign(document.createElement('div'), { innerHTML: listaHTML(sec) })).outerHTML; } corpo(manter); }
     else view.innerHTML = ({ painel: painelHTML, revisar: revisarHTML, 'ligar-clubes': soltosHTML, ogol: ogolHTML, comparar: compararHTML, campogramas: campogramasHTML, campograma: campogramaHTML, norteador: norteadorHTML, ajustes: ajustesHTML }[sec] || painelHTML)();
@@ -1370,9 +1428,12 @@ const M = (() => {
     flag: el => { const f = filtro(el.dataset.ent); f.flags = { [el.dataset.k]: true }; f.q = ''; f.f = {}; ST.modo[el.dataset.ent] = 'tabela'; ST.sec = null; if (location.hash === '#/' + el.dataset.ent) pintar(); else location.hash = '#/' + el.dataset.ent; },
     novo: el => { const ent = el.dataset.ent; const r = Store.add(ent, ent === 'partidas' ? { data: U.today() } : { nome: '' }); ST.sujo = true; abrir(ent, r.id); const i = $('.campos input', drawer); if (i) i.focus(); },
     apagar: async () => { const a = atual(), r = Store.get(a.ent, a.id); if (!await pergunta(`Apagar "${M.rotulo(a.ent, r)}"? As ligações com outras tabelas também saem. Dá para recuperar pelo histórico do GitHub.`, 'Apagar')) return; Store.remove(a.ent, a.id); ST.pilha.pop(); ST.sujo = true; gaveta(); toast('Apagado.'); },
+    semPot: () => { const f = filtro('jogadores'); f.q = ''; f.flags = { monitorar: true }; f.f = { potencial: VAZIO }; ST.modo.jogadores = 'tabela'; ST.sec = null; location.hash = '#/jogadores'; },
     filtroPot: el => { const f = filtro('jogadores'); f.q = ''; f.flags = {}; f.f = { potencial: el.dataset.v }; ST.modo.jogadores = 'tabela'; location.hash = '#/jogadores'; },
     monLista: el => { const r = Store.get('jogadores', el.dataset.id); if (!r) return; const on = !r.monitorar; Store.set('jogadores', r.id, { monitorar: on || null });
       el.classList.toggle('on', on); el.textContent = on ? '★' : '☆'; el.title = on ? 'Monitorando — clique para tirar' : 'Clique para monitorar'; toast(on ? `${r.nome}: monitorando` : `${r.nome}: fora do monitoramento`); },
+    edLista: el => abreMenu(el), edPronto: () => fechaMenu(true), edVarias: () => { men.varias = true; desenhaMenu(); },
+    edEscolhe: el => { if (!marcaNaLista(el.dataset.v)) fechaMenu(true); },
     monitorar: () => { const a = atual(), r = Store.get(a.ent, a.id); gravar('monitorar', r.monitorar ? null : true); refazExtras(); },
     tira: el => { const a = atual(), r = Store.get(a.ent, a.id), k = el.dataset.k, c = M.CAMPOS[a.ent].find(c => c.k === k), dono = M.CAMPOS[a.ent].find(c => c.txt === k);
       gravar(k, !c || c.t === 'rel' ? null : (r[k] || []).filter(x => x !== el.dataset.v)); refazCampo(dono ? dono.k : k); refazExtras(); },
@@ -1414,6 +1475,7 @@ const M = (() => {
   };
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
+    if (men && !menu.contains(e.target)) { const mesmo = el === men.el; fechaMenu(); if (mesmo || !el || el.dataset.act !== 'edLista') { if (el && el.tagName === 'INPUT') e.preventDefault(); return; } }   // clicar fora só fecha o menu
     if (!e.target.closest('.busca')) $('#qres').hidden = true;
     if (!e.target.closest('.pick')) $$('.pick .pop').forEach(p => p.hidden = true);
     if (e.target.id === 'veu') return fechar();
@@ -1462,7 +1524,9 @@ const M = (() => {
     if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, innerHeight * 0.7) + 'px'; }
   });
   document.addEventListener('focusin', e => { const t = e.target; if (t.tagName === 'TEXTAREA') { t.style.height = Math.min(t.scrollHeight + 2, innerHeight * 0.7) + 'px'; } if (t.id === 'q' && t.value) buscaGeral(t.value); });
+  document.addEventListener('scroll', e => { if (men && !menu.contains(e.target) && Date.now() - men.t > 300) fechaMenu(); }, true);
   document.addEventListener('keydown', e => {
+    if (men) return tecladoMenu(e);
     if (e.key === 'Escape') { if (!modal.hidden) fechaModal(); else if (!$('#qres').hidden) $('#qres').hidden = true; else if (atual()) fechar(); }
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.pick) { const p = e.target.nextElementSibling, a = $('a', p); if (a && !p.hidden) { e.preventDefault(); escolher(a); } }
     if (e.key === 'Enter' && e.target.matches && e.target.matches('.campos input.in')) e.target.blur();
