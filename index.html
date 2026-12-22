@@ -64,7 +64,7 @@ label{font-size:11.5px;color:var(--mut);font-weight:600;text-transform:uppercase
 .calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;background:var(--bg2);border:1px solid var(--lin);border-radius:10px;padding:12px;margin-top:16px}.calc>div{display:flex;flex-direction:column;gap:3px}.calc b{font-size:16px}
 section{margin-top:22px}section>h3{font-size:14px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--lin)}
 .trecho{border-left:3px solid var(--pri2);padding:4px 0 4px 12px;margin-bottom:14px}.trecho.solto{border-left-color:var(--lin)}.trecho .linha{justify-content:space-between}.trecho p{margin-top:5px;white-space:pre-wrap}
-.citados{display:flex;flex-direction:column;margin-top:8px}.cit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid var(--lin)}.cit>span:nth-child(2){flex:1;min-width:150px}.dois{display:flex;gap:8px}.num{width:26px;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums}.cit .btn{padding:3px 9px;font-size:12.5px}
+.citados{display:flex;flex-direction:column;margin-top:8px}.cit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid var(--lin)}.cit>span:nth-child(2){flex:1;min-width:150px}.dois{display:flex;gap:8px}.avisos p{margin:10px 0 0}.num{width:26px;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums}.cit .btn{padding:3px 9px;font-size:12.5px}
 .md{line-height:1.6}.md p{margin:0 0 10px}.md h2{font-size:19px;margin:22px 0 8px}.md h3{font-size:16px;margin:18px 0 6px}.md h4{font-size:14px;margin:14px 0 4px}.md ul,.md ol{margin:0 0 10px;padding-left:22px}.md hr{border:0;border-top:1px solid var(--lin);margin:14px 0}.md a{color:var(--pri);word-break:break-all}
 .md-tbl{border-collapse:collapse;width:100%;font-size:13px}.md-tbl th,.md-tbl td{border-top:1px solid var(--lin);padding:7px 10px;text-align:left;vertical-align:top}.md-tbl th{background:var(--bg3)}.md .tbl-wrap{margin-bottom:12px}
 .doc{max-width:820px;background:var(--bg2);border:1px solid var(--lin);border-radius:12px;padding:8px 26px 26px}.doc h2:first-child{margin-top:16px}
@@ -189,29 +189,40 @@ const U = (() => {
 
   /* Lê uma observação de partida e devolve os jogadores citados:
      "4 – Nome: texto", "**4 - Nome** – texto" ou "**4 – Nome**" seguido do texto na linha de baixo. */
+  /* Jogador sem o número da camisa ("Josue Caicedo: entrou…"): nome próprio, dois-pontos ou travessão, e um comentário depois. */
+  const SEM_NUM = /^(?:\*\*)?\s*([A-ZÀ-Ý][A-Za-zÀ-ÿ'’.-]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.-]*){0,3})\s*(?:\*\*)?\s*(?::|\s[–—]\s)\s*(?:\*\*)?\s*(\S.{5,})$/;
+  const NAO_NOME = /^(goleir|lateral|zagueir|ala\b|volante|m[eé]di[oa]|mei[oa]|extrem|ponta|atacante|centroavante|defens|ofens|t[eé]cnic|t[aá]tic|f[ií]sic|mental|personalidade|conclus|observa|obs\b|nota|destaque|resumo|data|local|est[aá]dio|rodada|competi|fase|grupo|campeonato|copa|mundial|torneio|liga|s[eé]rie|brasileir|paulist|apertura|clausura|championship|final|sele[cç]|trechos|resultado|placar|gols?\b)/i;
+  /* "Romisson (Volante – Construtor)" ou "Marlon – Meia Ponta": a função sai do nome e vai para o começo do texto. */
+  const POS = '(?:goleiro|lateral|zagueiro|ala|volante|m[eé]dio|meia|meio|extremo|ponta|atacante|centroavante|entrou)(?![a-zà-ÿ])';
+  const FUN_PAR = new RegExp('\\s*\\(\\s*(' + POS + '[^()]{0,60})\\)?', 'i'), FUN_TRACO = new RegExp('^(.{2,40}?)\\s+[–—-]\\s+(' + POS + '.*)$', 'i');
   const parseEntries = text => {
     const out = []; let club = null, cur = null;
     for (const raw of String(text || '').split('\n')) {
       const line = raw.trim();
-      const m = line.match(/^(\*\*)?\s*(\d{1,2})\s*[–—-]\s*(.+)$/);
+      const m = line.match(/^(\*\*)?\s*(\d{1,3})\s*[–—-]\s*(.+)$/);
       if (m) {
-        const rest = m[3]; let name, txt = '';
+        let rest = m[3], name, txt = '', fun = '';
+        const fp = FUN_PAR.exec(rest); if (fp && fp.index <= 45 && !rest.slice(0, fp.index).includes(':')) { fun = fp[1]; rest = rest.slice(0, fp.index) + rest.slice(fp.index + fp[0].length); }
         const b = rest.indexOf('**');
         if (m[1] && b > 0) { name = rest.slice(0, b); txt = rest.slice(b + 2); }
         else { const k = rest.search(/:|\s[–—-]\s/); if (k > 0) { name = rest.slice(0, k); txt = rest.slice(k); } else name = rest; }
-        name = name.replace(/\*\*/g, '').replace(/[:\s]+$/, '').trim();
+        name = name.replace(/\*\*/g, '').replace(/[:\s–—-]+$/, '').trim();
+        const ft = FUN_TRACO.exec(name); if (ft) { name = ft[1]; fun = ft[2]; }
         txt = txt.replace(/\*\*/g, '').replace(/^[\s:–—-]+/, '').trim();
         if (name.length >= 2 && name.length <= 45 && name.split(/\s+/).length <= 6 && !/\d\s*[xX]\s*\d/.test(name) && !/[.!?]/.test(name.replace(/\b\w\./g, ''))) {
-          cur = { num: +m[2], nome: name, clube: club, texto: txt }; out.push(cur); continue;
+          cur = { num: +m[2], nome: name, clube: club, texto: txt, funcao: fun.replace(/\*\*/g, '').replace(/\s+$/, '') }; out.push(cur); continue;
         }
       }
       if (!line) continue;
+      const sn = SEM_NUM.exec(line);
+      if (sn && !NAO_NOME.test(sn[1]) && !/rodada|est[aá]dio|semifinal|\d{1,2}\/\d{1,2}|\d\s*[xX]\s*\d/i.test(line.slice(0, 160))) { cur = { num: null, nome: sn[1].trim(), clube: club, texto: sn[2].replace(/\*\*/g, '').trim() }; out.push(cur); continue; }
       if (/^(---+|⸻)$/.test(line)) { cur = null; continue; }
-      const plain = line.replace(/\*\*/g, '').trim();
+      const plain = line.replace(/\*\*/g, '').replace(/^#+\s*/, '').trim();
       const header = plain.length <= 40 && plain.split(/\s+/).length <= 5 && !/[.:,;!?–—]|\d\s*[xX]\s*\d|\d\/\d/.test(plain);
       if (header && (line.startsWith('**') || !cur || cur.texto)) { club = plain; cur = null; continue; }
       if (cur) cur.texto += (cur.texto ? '\n' : '') + plain;
     }
+    for (const e of out) if (e.funcao) e.texto = e.funcao + (e.texto ? ': ' + e.texto : '');
     return out;
   };
 
@@ -655,13 +666,18 @@ const M = (() => {
         if (todosNoJog || jogNoTexto) cands.push({ j, grau: 'provavel' });
       }
     }
+    // "Luiz Gustavo (Bahia)", "Victor Hugo “Vitinho”": tenta o nome e o apelido separados
+    const ap = !cands.length && /^([^(“"]{2,})[(“"]([^)”"]{2,})/.exec(nome);
+    if (ap) cands = [...new Set([ap[1], ap[2]].flatMap(n => exato.get(U.tokens(n).join(' ')) || []))].map(j => ({ j, grau: 'provavel' }));
     if (cands.length > 1) { const f = cands.filter(c => doJogo(c.j) || doClubeCitado(c.j)); if (f.length) cands = f; }
     return cands.slice(0, 4);
   };
   /* Só o nome não basta para ligar (homônimos). Tem que haver mais um motivo: o clube atual ou o dono do empréstimo está no jogo,
      é jogo da seleção do país dele, ou ele já está ligado a outro jogo do mesmo clube em até 18 meses. E a idade tem que caber na categoria. */
-  const motivoLigacao = (j, p) => {
-    const lados = [p.mandante, p.adversario].filter(Boolean), cl = id => get('clubes', id) || {};
+  const motivoLigacao = (j, p, clubeTexto) => {
+    const cl = id => get('clubes', id) || {}; let lados = [p.mandante, p.adversario].filter(Boolean);
+    // o relatório diz de que time ele é: se dá para saber o lado, só vale esse lado
+    if (clubeTexto && lados.length === 2) { const tk = U.tokens(clubeTexto), n = lados.map(k => U.tokens(cl(k).nome || '').filter(t => tk.includes(t)).length); if (n[0] !== n[1]) lados = [lados[n[0] > n[1] ? 0 : 1]]; }
     const lim = (/^U(\d{2})$/.exec(p.categoria || '') || [])[1], ano = +(p.data || '').slice(0, 4), nasc = +(j.nascimento || '').slice(0, 4);
     if (ano && nasc && ((lim && ano - nasc > +lim) || ano - nasc < 14)) return '';
     if ([...(j.clubes || []), j.emprestimoDe].some(k => k && lados.includes(k))) return 'clube atual';
@@ -677,7 +693,7 @@ const M = (() => {
     return entradas(pid).map(e => {
       const c = acharJogador(e.nome, p, e.clube).filter(x => !nao.has(x.j.id));
       const ja = c.find(x => ligados.has(x.j.id));
-      return { ...e, cands: c, ligado: ja ? ja.j : null, sugestao: !ja && c.length === 1 ? { ...c[0], motivo: motivoLigacao(c[0].j, p) } : null };
+      return { ...e, cands: c, ligado: ja ? ja.j : null, sugestao: !ja && c.length === 1 ? { ...c[0], motivo: motivoLigacao(c[0].j, p, e.clube) } : null };
     });
   });
   /* Ligações sugeridas no banco inteiro (nome idêntico e candidato único): itens = seguras, conferir = pode ser homônimo. */
@@ -693,7 +709,7 @@ const M = (() => {
     const pega = (p, ligado) => {
       if (vistos.has(p.id) || (!ligado && (p.naoSao || []).includes(jid))) return; vistos.add(p.id);
       const e = entradas(p.id).find(e => acharJogador(e.nome, p, e.clube).some(c => c.j.id === jid));
-      if (ligado || e) out.push({ p, ligado, duvida: !ligado && !motivoLigacao(j, p), texto: e ? e.texto : '', num: e ? e.num : null });
+      if (ligado || e) out.push({ p, ligado, duvida: !ligado && !motivoLigacao(j, p, e && e.clube), texto: e ? e.texto : '', num: e ? e.num : null });
     };
     for (const p of partidasDe(jid)) pega(p, true);
     const tn = U.tokens(j.nome); const chave = tn.length ? tn[tn.length - 1] : null;
@@ -1245,23 +1261,59 @@ const M = (() => {
     return Store.add('clubes', { nome: u ? `${b} ${u}` : b, tipo: 'SELEÇÃO', pais: irma.pais, categorias: [u || 'PROFISSIONAL'] });
   };
   const acharOpcao = (ent, k, txt) => { if (!txt) return null; const n = U.norm(txt); return M.opcoes(ent, k).find(o => U.norm(o) === n) || M.opcoes(ent, k).find(o => n.includes(U.norm(o)) || U.norm(o).includes(n)) || txt.toUpperCase(); };
+  /* Nome padrão da competição (sem fase, rodada, Apertura ou Clausura), para o relatório não criar "CLAUSURA COLÔMBIA", "LIGAPRO"… */
+  const LIGAS = [['COLOMBIA', 'CAMPEONATO COLOMBIANO', /colomb|betplay/], ['EQUADOR', 'CAMPEONATO EQUATORIANO', /equador|ecuador|equatorian|ligapro/], ['VENEZUELA', 'CAMPEONATO VENEZUELANO', /venezuel/], ['MEXICO', 'LIGA MX', /liga mx/], ['URUGUAI', 'CAMPEONATO URUGUAIO', /urugua/],
+    ['PERU', 'CAMPEONATO PERUANO', /peruan/], ['BOLIVIA', 'CAMPEONATO BOLIVIANO', /bolivian/], ['PANAMA', 'CAMPEONATO PANAMENHO', /panam/], ['RUSSIA', 'CAMPEONATO RUSSO', /russ/], ['BELGICA', 'CAMPEONATO BELGA', /belga/], ['SUICA', 'CAMPEONATO SUÍÇO', /sui[cz]/], ['PORTUGAL', 'CAMPEONATO PORTUGUÊS', /portug/], ['UCRANIA', 'CAMPEONATO UCRANIANO', /ucran|vbet/], ['ITALIA', 'CAMPEONATO ITALIANO', /italian/]];
+  const compPadrao = (comp, topo, clubes, cat) => {
+    const paises = clubes.map(c => c && U.norm(c.pais).toUpperCase()).filter(Boolean), so = x => paises.length && paises.every(y => y === x);
+    const um = (txt, inteiro) => {
+      const n = ' ' + U.norm(txt).replace(/[^a-z0-9ªº]+/g, ' ').replace(/\bsub (\d\d)\b/g, 'u$1') + ' ', t = r => r.test(n), u = (/ u(1[3-9]|2\d) /.exec(n) || [])[1], cu = u ? ' U' + u : /^U\d\d$/.test(cat || '') ? ' ' + cat : '';
+      const div = t(/ primera b | segunda divis| 2[ªa]? ?divis| serie b /) ? ' 2ª DIVISÃO' : '';
+      if (t(/eliminatoria|clasificacion mundial/)) return 'ELIMINATÓRIAS DA COPA - AMÉRICA DO SUL';
+      if (t(/libertadores/)) return 'COPA LIBERTADORES' + cu;
+      if (t(/sul ?americanas? |sudamericana /)) return 'COPA SUL-AMERICANA';
+      if (t(/sul ?americano |sudamericano /)) return 'SUL-AMERICANO' + cu;
+      if (t(/mundial de clubes/)) return 'MUNDIAL DE CLUBES';
+      if (t(/copa do mundo|mundial u|world cup/)) return 'COPA DO MUNDO' + cu;
+      if (t(/concacaf/)) return 'CONCACAF' + cu;
+      if (t(/copa do brasil/)) return 'COPA DO BRASIL';
+      if (t(/copa colombia/)) return 'COPA COLÔMBIA';
+      if (t(/amistos/)) return 'AMISTOSO' + cu;
+      if (t(/brasileir/) || (so('BRASIL') && t(/ serie [abcd] /) && !t(/paulist/))) return 'CAMPEONATO BRASILEIRO' + (cu || (t(/ serie b /) ? ' SÉRIE B' : t(/ serie c /) ? ' SÉRIE C' : t(/ serie d /) ? ' SÉRIE D' : ''));
+      if (t(/paulista|paulistao/) && !(inteiro && t(/corinthians paulista/))) return 'CAMPEONATO PAULISTA' + (cu || (t(/ a2 /) ? ' A2' : t(/ a3 /) ? ' A3' : t(/ a4 /) ? ' A4' : ' A1'));
+      if (!inteiro) { const e = /goiano|cearense|baiano|carioca|gaucho|pernambucano|catarinense|capixaba/.exec(n); if (e) return 'CAMPEONATO ' + e[0].toUpperCase().replace('GAUCHO', 'GAÚCHO'); }
+      const liga = LIGAS.find(l => t(l[2]) && (!inteiro || t(/apertura|clausura|finaliza|campeonato|liga/))) || (t(/apertura|clausura|finaliza|serie [ab] |primera (a|b|division) /) && LIGAS.find(l => so(l[0])));
+      return liga ? liga[1] + (div || cu) : null;
+    };
+    return um(comp || '') || um(topo, true);
+  };
+  const compDe = (h, txt, mand, adv, cat) => compPadrao(h.competicao, txt.split('\n').filter(l => l.trim()).slice(1, 5).join(' – '), [mand, adv], cat)
+    // fase, estádio ou nome de clube no lugar da competição: fica em branco para preencher, em vez de virar uma competição nova
+    || (/avos|oitavas|quartas|semifinal|^final|est[aá]dio|estadio|^local|arena|^ct |rodada/i.test(h.competicao || '') || [h.mandante, h.adversario, mand && mand.nome, adv && adv.nome].some(x => x && U.norm(separaCat(x).base) === U.norm(h.competicao)) ? null : acharOpcao('partidas', 'competicao', h.competicao));
   function lerImport() {
     const txt = $('#imp').value, h = U.parseHeader(txt), ents = U.parseEntries(txt);
     const cat = separaCat(h.mandante).cat || separaCat(h.adversario).cat || catDoTexto(h.competicao);
     return { txt, h, ents, cat, mand: h.mandante ? naCategoria(acharClube(h.mandante), cat) : null, adv: h.adversario ? naCategoria(acharClube(h.adversario), cat) : null };
   }
   function previaImport() {
-    const { txt, h, ents, mand, adv } = lerImport(); if (!txt.trim()) { $('#impPrev').innerHTML = ''; return; }
+    const { txt, h, ents, mand, adv, cat } = lerImport(); if (!txt.trim()) { $('#impPrev').innerHTML = ''; return; }
     const cl = (nome, c) => nome ? `${esc(nome)} ${c ? '<span class="ok">✓ clube encontrado</span>' : '<span class="alerta">será cadastrado</span>'}` : '<span class="alerta">não identificado</span>';
     $('#impPrev').innerHTML = `<div class="previa"><div><label>Clube</label>${cl(h.mandante, mand)}</div><div><label>Adversário</label>${cl(h.adversario, adv)}</div><div><label>Placar</label>${esc(h.placar || '—')}</div>
-      <div><label>Data</label>${h.data ? U.fmtDate(h.data) : '<span class="alerta">não encontrada</span>'}</div><div><label>Competição</label>${esc(acharOpcao('partidas', 'competicao', h.competicao) || '—')}</div><div><label>Local</label>${esc(h.local || '—')}</div>
-      <div><label>Jogadores citados</label>${ents.length}</div></div>`;
+      <div><label>Data</label>${h.data ? U.fmtDate(h.data) : '<span class="alerta">não encontrada</span>'}</div><div><label>Competição</label>${compDe(h, txt, mand, adv, cat) ? esc(compDe(h, txt, mand, adv, cat)) : '<span class="alerta">não encontrada</span>'}</div><div><label>Local</label>${esc(h.local || '—')}</div>
+      <div><label>Jogadores citados</label>${ents.length}</div></div><div class="avisos">${avisosImport(h, mand, adv)}</div>`;
+  }
+  /* Avisos antes de criar: a partida já existe, ou a data pode ser a do fuso da Europa. */
+  const AMERICA = new Set(['BRASIL', 'COLOMBIA', 'EQUADOR', 'ARGENTINA', 'URUGUAI', 'PARAGUAI', 'CHILE', 'PERU', 'BOLIVIA', 'VENEZUELA', 'MEXICO', 'ESTADOS UNIDOS', 'PANAMA', 'COSTA RICA', 'CANADA'].map(U.norm));
+  function avisosImport(h, mand, adv) {
+    const ja = mand && adv && h.data ? DB.partidas.filter(p => p.data && [p.mandante, p.adversario].includes(mand.id) && [p.mandante, p.adversario].includes(adv.id) && Math.abs(U.days(p.data, h.data)) <= 3) : [];
+    return (ja.length ? `<p class="alerta">Já existe na base: ${ja.map(p => `<a data-act="abrir" data-ent="partidas" data-id="${p.id}">${U.fmtDate(p.data)} ${esc(M.tituloCurto(p))}${p.categoria && p.categoria !== 'PROFISSIONAL' ? ' ' + esc(p.categoria) : ''}</a>`).join(', ')}. Se for a mesma, abra essa em vez de criar outra.</p>` : '')
+      + (h.data && [mand, adv].some(c => c && AMERICA.has(U.norm(c.pais))) ? '<p class="mut">Se o jogo foi à noite, confira a data: o Wyscout e o BeSoccer mostram a da Europa, que já é o dia seguinte.</p>' : '');
   }
   function importarOk() {
     const { txt, h, mand, adv, cat: catJogo } = lerImport(); if (!txt.trim()) return toast('Cole o relatório primeiro.');
     const clube = (nome, c) => c && catJogo && c.tipo === 'SELEÇÃO' && !separaCat(c.nome).cat ? novoClube(c.nome, catJogo).id   // seleção de base que ainda não existia
       : c ? c.id : nome ? novoClube(nome, catJogo).id : null;
-    const p = Store.add('partidas', { data: h.data || U.today(), mandante: clube(h.mandante, mand), adversario: clube(h.adversario, adv), placar: h.placar, ...(catJogo ? { categoria: catJogo } : {}), competicao: acharOpcao('partidas', 'competicao', h.competicao), local: h.local ? acharOpcao('partidas', 'local', h.local) : null });
+    const p = Store.add('partidas', { data: h.data || U.today(), mandante: clube(h.mandante, mand), adversario: clube(h.adversario, adv), placar: h.placar, ...(catJogo ? { categoria: catJogo } : {}), competicao: compDe(h, txt, mand, adv, catJogo), local: h.local ? acharOpcao('partidas', 'local', h.local) : null });
     Store.set('partidas', p.id, {}); Store.setObs(p.id, txt.trim());
     const s = M.citados(p.id).filter(c => c.sugestao && c.sugestao.grau === 'certo' && c.sugestao.motivo); if (s.length) Store.set('partidas', p.id, { jogadores: s.map(c => c.sugestao.j.id) });
     fechaModal(); ST.sujo = true; pintar(true); abrir('partidas', p.id); toast(`Partida criada${s.length ? ` com ${s.length} jogador${s.length > 1 ? 'es' : ''} já ligado${s.length > 1 ? 's' : ''}` : ''}. Confira os campos.`);
