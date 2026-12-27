@@ -527,12 +527,24 @@ const M = (() => {
       { k: 'jogadores', l: 'Jogadores representados', t: 'rels', ent: 'jogadores' }, { k: 'notas', l: 'Notas', t: 'md' },
     ],
   };
-  const BASE = {   // opções que existem mesmo sem uso ainda
+  /* Pontos fortes e fracos: a lista inteira do Coda, na mesma ordem. */
+  const ATRIBUTOS = Object.entries({
+    TEC: ['RELAÇÃO COM BOLA', 'AMBIDESTRIA', 'CRUZAMENTO', 'CONDUÇÃO', '1ºTOQUE/CONTROLE DE BOLA', 'DRIBLE', 'DUELO AÉREO', 'DUELO OFENSIVO', 'DUELO DEFENSIVO', 'CABECEIO', 'FINALIZAÇÃO', 'PASSE CURTO', 'ARRASTE COM BOLA', 'PASSE CHAVE', 'PROTEÇÃO DE BOLA', 'DESARME', 'INTERCEPTAÇÃO', 'BOLA PARADA'],
+    FIS: ['VELOCIDADE DE RECUPERAÇÃO', 'ACELERAÇÃO', 'AGILIDADE', 'FORÇA', 'ROTAÇÃO', 'CAPACIDADE DE REPETIR ESFORÇOS', 'COORDENAÇÃO', 'MOBILIDADE', 'VELOCIDADE', 'EQUILIBRIO', 'ENERGIA'],
+    MEN: ['AGRESSIVIDADE', 'CONCENTRAÇÃO', 'CORAGEM', 'LIDERANÇA', 'TAXA DE TRABALHO DEFENSIVO', 'DECISIVO', 'TOMADA DE DECISÃO', 'COMPETITIVIDADE'],
+    TAT: ['CONSTRUÇÃO', 'MOVIMENTAÇÃO', 'CORRIDA A PROFUNDIDADE', 'ASSOCIAÇÃO', 'DINÂMICA DE JOGO', 'MANTER A POSSE', 'CHEGADA A ÁREA', 'POSICIONAMENTO', 'JOGO ENTRELINHAS', 'ESCANEAR', 'FALTA DE PRODUTO/TÉRMINO DE JOGADAS', 'COBERTURA DEFENSIVAS', 'PIVO OFENSIVO'],
+    GK: ['JOGO COM OS PÉS', 'DISTRIBUIÇÃO', 'JOGO AÉREO', 'DEFESA DE 1X1', 'DEFESA DE META', 'PENALTIS', 'ENCAIXE DE BOLA', 'COBERTURAS'],
+  }).flatMap(([g, l]) => l.map(v => `${g} - ${v}`));
+  const BASE = {   // opções que existem mesmo sem uso ainda (sem isto, a opção some da lista quando ninguém usa)
+    'jogadores.fortes': ATRIBUTOS, 'jogadores.fracos': [...ATRIBUTOS, 'OUT - BIOTIPIA'],
+    'jogadores.perfil': ['GOLEIRO DEFENSOR DE META', 'GOLEIRO JOGO COM OS PÉS', 'LATERAL DE BASE', 'LATERAL EQUILIBRADO', 'LATERAL AGUDO/DE FUNDO', 'LATERAL CONSTRUTOR (INTERIOR)', 'ALA/CARRILERO', 'ZAGUEIRO POSICIONAL', 'ZAGUEIRO CONSTRUTOR',
+      'ZAGUEIRO DE EMBATE/"DUELOS, PERSEGUIDOR, MAIS FISICO"', 'VOLANTE CONSTRUTOR', 'VOLANTE ROTAÇÃO', 'VOLANTE EQ.DEF', 'CENTROCAMPISTA', 'MÉDIO BOX TO BOX', 'MÉDIO PLAYMAKER', 'MEIA DE CHEGADA', 'MEIA ARMADOR', 'MEIA DE "MEIO ESPAÇO" "ENTRELINHAS"', 'MEIAPONTA',
+      'EXTREMO DE ESPAÇO', 'EXTREMO "DYNAMIC DRIBBLER"', 'ATACANTE FALSO 9', 'ATACANTE MOVIMENTAÇÃO_2ºATACANTE', 'ATACANTE DE PROFUNDIDADE_ESPAÇO', 'CENTROAVANTE_TARGET MAN'].sort((a, b) => a.localeCompare(b, 'pt')),
     'jogadores.pe': ['DIREITO', 'ESQUERDO', 'AMBIDESTRO'],
     'jogadores.biotipo': ['BOM', 'NORMAL', 'RUIM'], 'jogadores.potencial': ['A', 'B', 'C', 'D', 'E'],
     'jogadores.posicoes': ['GOLEIRO', 'ZAGUEIRO', 'LATERAL DIREITO', 'LATERAL ESQUERDO', 'VOLANTE', 'MÉDIO', 'MEIA', 'EXTREMO', 'ATACANTE'],
     'partidas.formato': ['VIDEO', 'IN LOCO'], 'clubes.tipo': ['CLUBE', 'SELEÇÃO', 'PROJETO/ACADEMIA'],
-    'contatos.cargo': ['AGENTE', 'DONO', 'DIRETOR', 'SCOUT'],
+    'contatos.cargo': ['AGENTE', 'DONO', 'DIRETOR', 'SCOUT', 'PLAYER TRADING'],
   };
   const CATS = ['PROFISSIONAL', 'EQUIPE B', 'U20', 'U19', 'U18', 'U17', 'U16', 'U15'];
   const opcoes = (ent, k) => memo(`op:${ent}.${k}`, () => {
