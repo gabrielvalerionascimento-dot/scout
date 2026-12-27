@@ -499,8 +499,8 @@ const M = (() => {
       { k: 'nome', l: 'Nome', t: 'text' }, { k: 'nomeCompleto', l: 'Nome completo', t: 'text' },
       { k: 'posicoes', l: 'Posição', t: 'multi' }, { k: 'perfil', l: 'Perfil da posição', t: 'sel' },
       { k: 'nascimento', l: 'Data de nascimento', t: 'date' }, { k: 'pe', l: 'Pé dominante', t: 'sel' },
-      { k: 'biotipo', l: 'Biotipo', t: 'sel' }, { k: 'altura', l: 'Altura', t: 'sel' },
-      { k: 'alturaCm', l: 'Altura (cm)', t: 'text' }, { k: 'pesoKg', l: 'Peso (kg)', t: 'text' }, { k: 'contrato', l: 'Contrato até', t: 'text' }, { k: 'agencia', l: 'Agência', t: 'sel' }, { k: 'ogol', l: 'Link oGol', t: 'url' },
+      { k: 'biotipo', l: 'Biotipo', t: 'sel' },
+      { k: 'alturaCm', l: 'Altura (cm)', t: 'text' }, { k: 'pesoKg', l: 'Peso (kg)', t: 'text' }, { k: 'contrato', l: 'Contrato até', t: 'text' }, { k: 'agencia', l: 'Agência', t: 'sel' }, { k: 'ogol', l: 'Link oGol', t: 'url', largo: true },
       { k: 'clubes', l: 'Clube atual', t: 'rels', ent: 'clubes' }, { k: 'emprestimoDe', l: 'Emprestado por (clube dono)', t: 'rel', ent: 'clubes' }, { k: 'emprestimoAte', l: 'Empréstimo até', t: 'text' },
       { k: 'categorias', l: 'Categoria', t: 'multi' },
       { k: 'nacionalidade', l: 'Nacionalidade', t: 'sel' }, { k: 'nacionalidade2', l: '2ª nacionalidade', t: 'sel' },
@@ -529,7 +529,7 @@ const M = (() => {
   };
   const BASE = {   // opções que existem mesmo sem uso ainda
     'jogadores.pe': ['DIREITO', 'ESQUERDO', 'AMBIDESTRO'],
-    'jogadores.biotipo': ['BOM', 'NORMAL', 'RUIM'], 'jogadores.altura': ['ALTO', 'NORMAL', 'BAIXO'], 'jogadores.potencial': ['A', 'B', 'C', 'D', 'E'],
+    'jogadores.biotipo': ['BOM', 'NORMAL', 'RUIM'], 'jogadores.potencial': ['A', 'B', 'C', 'D', 'E'],
     'jogadores.posicoes': ['GOLEIRO', 'ZAGUEIRO', 'LATERAL DIREITO', 'LATERAL ESQUERDO', 'VOLANTE', 'MÉDIO', 'MEIA', 'EXTREMO', 'ATACANTE'],
     'partidas.formato': ['VIDEO', 'IN LOCO'], 'clubes.tipo': ['CLUBE', 'SELEÇÃO', 'PROJETO/ACADEMIA'],
     'contatos.cargo': ['AGENTE', 'DONO', 'DIRETOR', 'SCOUT'],
@@ -953,7 +953,7 @@ const M = (() => {
         ${c.t === 'rels' || !ids.length ? `<span class="pick"><input class="in" data-pick="${c.ent}" data-k="${c.k}" placeholder="＋ ${c.ent === 'jogadores' ? 'jogador' : 'clube'}…" autocomplete="off"><div class="pop" hidden></div></span>` : ''}</div>`; }
     else if (c.t === 'md') { const ed = ST.editando[c.k] || !v;
       h = ed ? `<textarea class="in ${c.curto ? 'curto' : ''}" data-f="${c.k}" placeholder="Escreva aqui…">${esc(v ?? '')}</textarea>` : `<div class="md">${U.md(v)}</div><button class="btn" data-act="editar" data-k="${c.k}">Editar</button>`; }
-    return `<div class="campo ${c.t === 'md' || c.t === 'rels' || c.t === 'multi' ? 'largo' : ''}" data-campo="${c.k}"><label>${esc(c.l)}</label>${h}</div>`;
+    return `<div class="campo ${c.largo || c.t === 'md' || c.t === 'rels' || c.t === 'multi' ? 'largo' : ''}" data-campo="${c.k}"><label>${esc(c.l)}</label>${h}</div>`;
   }
   const secao = (t, corpoHTML, extra = '') => `<section><h3>${t}${extra}</h3>${corpoHTML}</section>`;
   const linhaPartida = p => `<a class="item" data-act="abrir" data-ent="partidas" data-id="${p.id}"><span class="mut">${U.fmtDate(p.data)}</span><b>${esc(M.tituloCurto(p))}</b><span class="mut">${esc(p.competicao || '')}</span></a>`;
@@ -1220,7 +1220,7 @@ const M = (() => {
   function compararHTML() {
     const js = ST.cmp.map(id => Store.get('jogadores', id)).filter(Boolean);
     const lin = [['Posição', j => chips(j.posicoes)], ['Perfil', j => esc(j.perfil || '')], ['Idade', j => j.nascimento ? `${U.age(j.nascimento)} <span class="mut">(${U.fmtDate(j.nascimento)})</span>` : ''], ['Pé', j => esc(j.pe || '')],
-      ['Biotipo', j => chip(j.biotipo)], ['Altura', j => chip(j.altura)], ['Clube atual', j => M.clubesDe(j).map(n => chip(n)).join('') + (j.emprestimoDe ? ` <span class="mut">emprestado por ${esc(M.nomeClube(j.emprestimoDe))}${j.emprestimoAte ? ' até ' + esc(j.emprestimoAte) : ''}</span>` : '')], ['Categoria', j => chips(j.categorias)], ['Nacionalidade', j => chip(j.nacionalidade) + (j.nacionalidade2 ? chip(j.nacionalidade2) : '')],
+      ['Biotipo', j => chip(j.biotipo)], ['Altura', j => j.alturaCm ? esc(j.alturaCm) + ' cm' : ''], ['Clube atual', j => M.clubesDe(j).map(n => chip(n)).join('') + (j.emprestimoDe ? ` <span class="mut">emprestado por ${esc(M.nomeClube(j.emprestimoDe))}${j.emprestimoAte ? ' até ' + esc(j.emprestimoAte) : ''}</span>` : '')], ['Categoria', j => chips(j.categorias)], ['Nacionalidade', j => chip(j.nacionalidade) + (j.nacionalidade2 ? chip(j.nacionalidade2) : '')],
       ['Monitorando', j => j.monitorar ? 'Sim' : '—'], ['Potencial', j => j.potencial ? `${chip(j.potencial)} <span class="mut">${esc(M.descr('jogadores', 'potencial', j.potencial))}</span>` : ''], ['Pontos fortes', j => chips(j.fortes)], ['Pontos fracos', j => chips(j.fracos)], ['Partidas vistas', j => M.partidasDe(j.id).length],
       ['Última vez visto', j => M.ultimaVez(j.id) ? `${U.fmtDate(M.ultimaVez(j.id))} <span class="mut">${haDias(M.diasSemVer(j.id))}</span>` : '<span class="mut">nunca</span>'],
       ['Agência / agente', j => [j.agencia, ...M.agentesDe(j.id).map(c => c.nome)].filter(Boolean).map(esc).join(', ')], ['Report', j => `<div class="md">${U.md(j.report || '')}</div>`],
