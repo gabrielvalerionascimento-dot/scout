@@ -782,7 +782,6 @@ const M = (() => {
         { l: '★', get: r => r.monitorar ? 0 : 1, html: r => `<button class="estrela ${r.monitorar ? 'on' : ''}" data-act="monLista" data-id="${r.id}" title="${r.monitorar ? 'Monitorando — clique para tirar' : 'Clique para monitorar'}">${r.monitorar ? '★' : '☆'}</button>`, w: 34 },
         { l: 'Pot.', get: r => r.potencial || 'Z', html: r => edCel(r, 'potencial'), w: 52 },
         { l: 'Nome', get: r => U.norm(r.nome), html: r => `<b>${esc(r.nome)}</b>` },
-        { l: 'Categoria', get: r => (r.categorias || []).join() || 'Z', html: r => edCel(r, 'categorias') },
         { l: 'Posição', get: r => (r.posicoes || []).join(), html: r => chips(r.posicoes) },
         { l: 'Idade', get: r => U.age(r.nascimento) ?? -1, html: r => U.age(r.nascimento) ?? '' },
         { l: 'Clube atual', get: r => M.clubesDe(r).join(), html: r => M.clubesDe(r).map(n => chip(n)).join('') },
